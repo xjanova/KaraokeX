@@ -1,0 +1,277 @@
+using System.Runtime.InteropServices;
+using KaraokeX.Core.Scoring;
+
+namespace KaraokeX.App.Audio;
+
+/// <summary>
+/// Reads the microphone. One copy goes to the speakers with as little delay as possible, a second,
+/// untouched copy goes to the pitch tracker together with the moment it was sung.
+/// </summary>
+internal sealed class MicInput : IDisposable
+{
+    private const int Size = 1 << 15;
+    private readonly float[] _ring = new float[Size];
+    private long _write;
+    private double _read;
+    private double _fill;
+    private bool _primed;
+    private float _fade;
+    private int _extra;                         // frames of safety added after a dropout
+
+    private readonly float[] _heard = new float[Size];
+    private long _heardWrite;
+    private long _anchorFrame, _anchorTime;     // which frame was sung at which moment
+    private int _anchorVersion;
+    private readonly AutoResetEvent _heardReady = new(false), _change = new(false);
+
+    private readonly Thread _capture, _listen;
+    private volatile bool _stop, _enabled, _reopen;
+    private volatile string? _device;
+    private volatile float _peak;
+    private volatile int _period = 480;
+    private float _powerL = 1e-6f, _powerR = 1e-6f;
+
+    public Action<VoiceFrame, long>? Voice;
+    /// <summary>Name of the state: off, on, none (no microphone), denied (Windows privacy setting), busy.</summary>
+    public event Action<string>? StateChanged;
+    public string State { get; private set; } = "off";
+    public int WantedPeriod { get; set; } = 240;
+    public volatile float FloorDb = -52;
+    /// <summary>For tests: a voice file that is read in step with the song instead of a real microphone.</summary>
+    public (float[] Voice, Func<long, double?> Position)? Simulated { get; set; }
+
+    public MicInput()
+    {
+        _capture = new Thread(CaptureLoop) { IsBackground = true, Name = "mic", Priority = ThreadPriority.Highest };
+        _capture.SetApartmentState(ApartmentState.MTA);
+        _listen = new Thread(ListenLoop) { IsBackground = true, Name = "pitch", Priority = ThreadPriority.AboveNormal };
+    }
+
+    public void Start() { _capture.Start(); _listen.Start(); }
+
+    public void Configure(bool enabled, string? device)
+    {
+        if (enabled == _enabled && device == _device) return;
+        _enabled = enabled;
+        _device = device;
+        Reopen();
+    }
+
+    public void Reopen() { _reopen = true; _change.Set(); }
+
+    /// <summary>Loudest sample since the last call, 0..1.</summary>
+    public float TakePeak() { var p = _peak; _peak = 0; return p; }
+
+    private void Set(string state)
+    {
+        if (State == state) return;
+        State = state;
+        StateChanged?.Invoke(state);
+    }
+
+    // ---------------------------------------------------------------- capture
+
+    private void CaptureLoop()
+    {
+        using var _ = new ProAudioThread("Pro Audio");
+        while (!_stop)
+        {
+            _reopen = false;
+            if (!_enabled) { Set("off"); _change.WaitOne(); continue; }
+            try
+            {
+                if (Simulated is { } sim) { Set("on"); Simulate(sim.Voice, sim.Position); continue; }
+                using var s = WasapiStream.Open(_device, false, WantedPeriod, true);
+                _period = s.PeriodFrames;
+                WasapiStream.Check("Start", s.Client.Start());
+                Set("on");
+                Log.Write($"mic open: {s.Channels} channels, period {s.PeriodFrames}, buffer {s.BufferFrames}");
+                Run(s);
+            }
+            catch (Exception e) when (e is AudioDeviceException or COMException or InvalidCastException)
+            {
+                Log.Write($"mic: {e.Message}");
+                Set(e.HResult switch
+                {
+                    unchecked((int)0x80070005) => "denied",
+                    unchecked((int)0x8889000A) => "busy",
+                    _ => "none",
+                });
+                _change.WaitOne(2500);
+            }
+        }
+    }
+
+    private unsafe void Run(WasapiStream s)
+    {
+        var mono = new float[4096];
+        var silentRounds = 0;
+        while (!_stop && !_reopen)
+        {
+            if (!s.Ready.WaitOne(500) && ++silentRounds > 6) throw new AudioDeviceException("Microphone went quiet", unchecked((int)0x88890004));
+            while (true)
+            {
+                WasapiStream.Check("GetNextPacketSize", s.Capture!.GetNextPacketSize(out var next));
+                if (next == 0) break;
+                WasapiStream.Check("GetBuffer", s.Capture.GetBuffer(out var data, out var frames, out var flags, out _, out var qpc));
+                silentRounds = 0;
+                var n = (int)Math.Min(frames, mono.Length);
+                Mono((float*)data, n, s.Channels, (flags & 2) != 0, mono);
+                s.Capture.ReleaseBuffer(frames);
+                Push(mono.AsSpan(0, n), (flags & 4) == 0 ? (long)qpc : AudioEngine.Now());
+            }
+        }
+    }
+
+    /// <summary>Many microphones arrive on one side of a stereo pair only: use the side that carries the voice.</summary>
+    private unsafe void Mono(float* x, int n, int channels, bool silent, float[] mono)
+    {
+        if (silent) { Array.Clear(mono, 0, n); return; }
+        if (channels == 1) { for (var i = 0; i < n; i++) mono[i] = x[i]; return; }
+        float l = 0, r = 0;
+        for (var i = 0; i < n; i++) { l += x[i * channels] * x[i * channels]; r += x[i * channels + 1] * x[i * channels + 1]; }
+        _powerL += (l / n - _powerL) * 0.02f;
+        _powerR += (r / n - _powerR) * 0.02f;
+        float gl = 0.5f, gr = 0.5f;
+        if (_powerL > _powerR * 50) { gl = 1; gr = 0; }
+        else if (_powerR > _powerL * 50) { gl = 0; gr = 1; }
+        for (var i = 0; i < n; i++) mono[i] = x[i * channels] * gl + x[i * channels + 1] * gr;
+    }
+
+    private void Push(ReadOnlySpan<float> x, long time)
+    {
+        var w = _write;
+        var h = _heardWrite;
+        var peak = _peak;
+        for (var i = 0; i < x.Length; i++)
+        {
+            var v = float.IsFinite(x[i]) ? x[i] : 0;
+            _ring[(int)(w + i) & (Size - 1)] = v;
+            _heard[(int)(h + i) & (Size - 1)] = v;
+            var a = MathF.Abs(v);
+            if (a > peak) peak = a;
+        }
+        _peak = peak;
+        Volatile.Write(ref _write, w + x.Length);
+        Interlocked.Increment(ref _anchorVersion);
+        Volatile.Write(ref _anchorFrame, h);
+        Volatile.Write(ref _anchorTime, time);
+        Interlocked.Increment(ref _anchorVersion);
+        Volatile.Write(ref _heardWrite, h + x.Length);
+        _heardReady.Set();
+    }
+
+    private void Simulate(float[] voice, Func<long, double?> position)
+    {
+        var buf = new float[480];
+        var next = AudioEngine.Now();
+        while (!_stop && !_reopen)
+        {
+            next += 100_000;
+            var wait = (int)((next - AudioEngine.Now()) / 10_000);
+            if (wait > 0) Thread.Sleep(wait);
+            var at = next - 100_000;
+            Array.Clear(buf);
+            if (position(at) is { } t)
+            {
+                var from = (long)(t * AudioEngine.Rate);
+                for (var i = 0; i < buf.Length; i++) if (from + i >= 0 && from + i < voice.Length) buf[i] = voice[from + i];
+            }
+            Push(buf, at);
+        }
+    }
+
+    // ---------------------------------------------------------------- to the speakers
+
+    /// <summary>
+    /// Called by the audio thread. The microphone and the speakers run on different clocks, so the reading
+    /// speed follows the filling of the buffer by a fraction of a percent.
+    /// </summary>
+    /// <returns>False when there is nothing to hear.</returns>
+    public bool Read(Span<float> output)
+    {
+        output.Clear();
+        var w = Volatile.Read(ref _write);
+        var fill = w - _read;
+        var target = output.Length + _period * 0.6 + 96 + _extra;
+        if (!_primed)
+        {
+            if (!_enabled || fill < target && w - _read < Size / 2 && w < target) return false;
+            _read = Math.Max(0, w - target);
+            _fill = target;
+            _primed = true;
+            _fade = 0;
+            fill = w - _read;
+        }
+        if (fill > target + AudioEngine.Rate * 0.05) { _read = w - target; _fill = target; fill = target; _fade = 0; }
+        _fill += (fill - _fill) * 0.04;
+        var ratio = 1 + Math.Clamp((_fill - target) / AudioEngine.Rate * 0.8, -0.005, 0.005);
+        if (fill < output.Length * ratio + 4)
+        {
+            // the microphone stopped or came late: start again with a little more reserve
+            _primed = false;
+            _extra = Math.Min(960, _extra + 96);
+            _read = w;
+            return false;
+        }
+        for (var i = 0; i < output.Length; i++)
+        {
+            var k = (long)_read;
+            var f = (float)(_read - k);
+            float a = _ring[(int)(k - 1) & (Size - 1)], b = _ring[(int)k & (Size - 1)], c = _ring[(int)(k + 1) & (Size - 1)], d = _ring[(int)(k + 2) & (Size - 1)];
+            var c1 = 0.5f * (c - a);
+            var c2 = a - 2.5f * b + 2 * c - 0.5f * d;
+            var c3 = 0.5f * (d - a) + 1.5f * (b - c);
+            _fade = Math.Min(1, _fade + 0.004f);
+            output[i] = (((c3 * f + c2) * f + c1) * f + b) * _fade;
+            _read += ratio;
+        }
+        return true;
+    }
+
+    // ---------------------------------------------------------------- to the pitch tracker
+
+    private void ListenLoop()
+    {
+        var tracker = new PitchTracker(AudioEngine.Rate);
+        var chunk = new float[480];
+        long at = 0;
+        void Frame(VoiceFrame f)
+        {
+            long frame, time;
+            int v;
+            do { v = Volatile.Read(ref _anchorVersion); frame = Volatile.Read(ref _anchorFrame); time = Volatile.Read(ref _anchorTime); }
+            while ((v & 1) != 0 || v != Volatile.Read(ref _anchorVersion));
+            Voice?.Invoke(f, time - (frame - f.Position) * 10_000_000 / AudioEngine.Rate);
+        }
+        Action<VoiceFrame> onFrame = Frame;
+        while (!_stop)
+        {
+            _heardReady.WaitOne(500);
+            var w = Volatile.Read(ref _heardWrite);
+            if (w - at > Size * 3 / 4)
+            {
+                // far behind (the PC was asleep): the tracker counts samples, so start both counts again together
+                Interlocked.Exchange(ref _heardWrite, _heardWrite);
+                for (; at < w - 480; at += 480) { Array.Clear(chunk); tracker.Process(chunk, static _ => { }); }
+            }
+            tracker.FloorDb = FloorDb;
+            while (w - at >= chunk.Length)
+            {
+                for (var i = 0; i < chunk.Length; i++) chunk[i] = _heard[(int)(at + i) & (Size - 1)];
+                at += chunk.Length;
+                try { tracker.Process(chunk, onFrame); }
+                catch (Exception e) { Log.Error("voice", e); }
+            }
+        }
+    }
+
+    public void Dispose()
+    {
+        _stop = true;
+        _change.Set();
+        _heardReady.Set();
+        if (_capture.IsAlive) _capture.Join(1500);
+        if (_listen.IsAlive) _listen.Join(1000);
+    }
+}

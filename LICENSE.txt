@@ -1,0 +1,22 @@
+KaraokeX — สัญญาอนุญาตใช้งานฟรี / Free Use Licence
+Copyright (c) 2026 XMAN Studio
+
+[ภาษาไทย]
+1. ใช้โปรแกรมนี้ได้ฟรี ไม่จำกัดเวลาและจำนวนเครื่อง ทั้งที่บ้าน งานเลี้ยง ร้านอาหาร และงานรับจ้าง
+2. แจกต่อได้ฟรี ถ้าไม่แก้ไฟล์และมีไฟล์สัญญานี้ไปด้วย
+3. อ่าน ศึกษา และแก้โค้ดเพื่อใช้เองได้ และส่งการแก้ไขกลับมาที่โครงการได้
+4. ห้ามขายโปรแกรม ห้ามเปลี่ยนชื่อหรือเปลี่ยนตราแล้วเผยแพร่เป็นของตนเอง
+5. โปรแกรมไม่มีเพลงให้ ผู้ใช้ต้องมีสิทธิ์ในไฟล์เพลงที่นำมาใช้เอง
+6. โปรแกรมให้มา "ตามสภาพ" ไม่มีการรับประกัน ผู้พัฒนาไม่รับผิดชอบต่อความเสียหายจากการใช้งาน
+7. ส่วนประกอบของผู้อื่นเป็นไปตามสัญญาของเจ้าของ ดู THIRD-PARTY-NOTICES.txt
+
+[English]
+1. You may use this program free of charge, for any length of time and on any number of PCs, at home,
+   at events, in restaurants and in paid work.
+2. You may pass it on free of charge if the files are unchanged and this licence goes with them.
+3. You may read, study and change the source code for your own use, and offer changes to the project.
+4. You may not sell the program, or publish it under another name or brand.
+5. The program comes without songs. You need the right to use the song files you play with it.
+6. The program is provided "as is", without warranty of any kind. The authors are not liable for any damage
+   that comes from using it.
+7. Parts made by others are covered by their own licences; see THIRD-PARTY-NOTICES.txt.

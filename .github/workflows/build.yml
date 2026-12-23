@@ -1,0 +1,34 @@
+name: build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Only the program, no songs
+        shell: bash
+        run: |
+          bad=$(git ls-files | grep -iE '\.(emk|mid|midi|kar|lyr|cur|dbf|sf2|sf3)$' | grep -v '^assets/sounds/GeneralUser-GS.sf2$' || true)
+          if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
+      - name: Build
+        run: dotnet build src/KaraokeX.App/KaraokeX.App.csproj -c Release --nologo -warnaserror
+      - name: Build the command line checks
+        run: dotnet build tools/kx -c Release --nologo
+      - name: Play the built-in song through the engine
+        shell: bash
+        run: |
+          kx=$(ls tools/kx/bin/Release/*/kx.exe)
+          "$kx" demo demo.mid
+          "$kx" render demo.mid demo.wav assets/sounds/GeneralUser-GS.sf2

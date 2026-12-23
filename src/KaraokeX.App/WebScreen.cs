@@ -1,0 +1,102 @@
+using System.Drawing;
+using System.Windows.Forms;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.WinForms;
+
+namespace KaraokeX.App;
+
+/// <summary>One browser view inside a window, connected to the show.</summary>
+internal sealed class WebScreen : IClient, IDisposable
+{
+    private const string Host = "https://kx.app/", UserHost = "https://user.kx.app/";
+    private static Task<CoreWebView2Environment>? _environment;
+
+    private readonly Control _parent;
+    private readonly Show _show;
+    private readonly string _role;
+    private WebView2? _view;
+    private bool _disposed;
+
+    public WebScreen(Control parent, Show show, string role) { _parent = parent; _show = show; _role = role; }
+
+    public static string? RuntimeVersion()
+    {
+        try { return CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+        catch (WebView2RuntimeNotFoundException) { return null; }
+    }
+
+    public async Task Open()
+    {
+        var view = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.FromArgb(255, 10, 8, 24) };
+        _view = view;
+        _parent.Controls.Add(view);
+        _environment ??= CoreWebView2Environment.CreateAsync(null, Path.Combine(_show.Options.Data, "browser"), new CoreWebView2EnvironmentOptions
+        {
+            AdditionalBrowserArguments = "--disable-features=msSmartScreenProtection --autoplay-policy=no-user-gesture-required " + (Environment.GetEnvironmentVariable("KARAOKEX_BROWSER_ARGS") ?? ""),
+        });
+        await view.EnsureCoreWebView2Async(await _environment);
+        if (_disposed) return;
+        var core = view.CoreWebView2;
+        var s = core.Settings;
+        s.AreDefaultContextMenusEnabled = s.IsStatusBarEnabled = s.IsZoomControlEnabled = s.IsPinchZoomEnabled = s.IsSwipeNavigationEnabled = false;
+        s.IsGeneralAutofillEnabled = s.IsPasswordAutosaveEnabled = false;
+        s.AreBrowserAcceleratorKeysEnabled = s.AreDevToolsEnabled = _show.Options.DevPort > 0;
+        core.SetVirtualHostNameToFolderMapping("kx.app", _show.Options.Web, CoreWebView2HostResourceAccessKind.DenyCors);
+        core.SetVirtualHostNameToFolderMapping("user.kx.app", _show.UserFolder, CoreWebView2HostResourceAccessKind.DenyCors);
+        core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith(Host, StringComparison.Ordinal)) e.Cancel = true; };
+        core.NewWindowRequested += (_, e) => e.Handled = true;
+        core.PermissionRequested += (_, e) => { e.State = CoreWebView2PermissionState.Deny; e.Handled = true; };
+        core.DownloadStarting += (_, e) => e.Cancel = true;
+        core.WebMessageReceived += (_, e) =>
+        {
+            if (!e.Source.StartsWith(Host, StringComparison.Ordinal)) return;
+            // files dropped on the page arrive with their real paths
+            if (e.AdditionalObjects is { Count: > 0 } dropped) { _show.Dropped([.. dropped.OfType<CoreWebView2File>().Select(f => f.Path).Where(p => p.Length > 0).Take(20000)]); return; }
+            _show.Receive(this, e.WebMessageAsJson);
+        };
+        core.ProcessFailed += (_, e) => Failed(e.ProcessFailedKind);
+        _show.Connect(this);
+        core.Navigate($"{Host}index.html?role={_role}");
+        view.Focus();
+    }
+
+    /// <summary>The picture crashed (driver, memory). The music runs in this process and goes on; bring the picture back.</summary>
+    private void Failed(CoreWebView2ProcessFailedKind kind)
+    {
+        Log.Write($"browser view failed: {kind}");
+        if (_disposed || kind is not (CoreWebView2ProcessFailedKind.BrowserProcessExited or CoreWebView2ProcessFailedKind.RenderProcessExited or CoreWebView2ProcessFailedKind.RenderProcessUnresponsive)) return;
+        var whole = kind == CoreWebView2ProcessFailedKind.BrowserProcessExited;
+        _parent.BeginInvoke(async () =>
+        {
+            await Task.Delay(400);
+            if (_disposed) return;
+            try
+            {
+                if (!whole) { _view!.Reload(); return; }
+                _show.Disconnect(this);
+                _parent.Controls.Remove(_view);
+                _view!.Dispose();
+                _environment = null;
+                await Open();
+            }
+            catch (Exception e) { Log.Error("browser restart", e); }
+        });
+    }
+
+    public void Send(string json)
+    {
+        var v = _view;
+        if (v is null || _disposed || !v.IsHandleCreated) return;
+        try { v.BeginInvoke(() => { try { if (!_disposed) v.CoreWebView2?.PostWebMessageAsJson(json); } catch (Exception e) when (e is InvalidOperationException or System.Runtime.InteropServices.COMException) { } }); }
+        catch (InvalidOperationException) { } // the window is closing
+    }
+
+    public void Focus() => _view?.Focus();
+
+    public void Dispose()
+    {
+        _disposed = true;
+        _show.Disconnect(this);
+        _view?.Dispose();
+    }
+}

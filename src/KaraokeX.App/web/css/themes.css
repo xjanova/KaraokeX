@@ -1,0 +1,107 @@
+/* ================= ธีมนีออน: neon glass on a concert stage */
+:root,[data-theme=neon]{
+ --page:#0a0818;--text:#f4f1ff;--soft:#b9b3dd;--focus:#7df3ff;--scroll:#6a5cc0;--line:#8f86d655;--hover:#ffffff17;--bad:#ff8f9f;
+ --r-btn:.85rem;--btn:linear-gradient(180deg,#2c2670,#1b1749);--btn-text:#f4f1ff;--btn-border:.09rem solid #8f82e0;--btn-shadow:inset 0 0 .8rem #7a6cff33;
+ --main:linear-gradient(180deg,#1ee3ff,#0a93d6);--on-main:#04121f;--main-flat:#22dcff;--main-border:.09rem solid #a5f4ff;--main-shadow:0 0 1.1rem #1fd8ff66;
+ --chip:#15123a;--chip-text:#fff;--chip-border:.09rem solid #6f64bb;--chip-label:#17606f;--chip-label-text:#d9fbff;
+ --field:#120f33d9;--field-border:.09rem solid #7065c4;--field-text:#fff;--field-soft:#9d95cc;--menu:#1a1645;--menu-text:#fff;
+ --track:#453d86;--knob:#fff;--knob-ring:#22dcff;--avatar-ring:#a99bff;--badge:#ff2fb4;--seek:#ffffff3d;
+ --score:#ff9df0;--score-glow:0 0 .35em #ff2fd0,0 0 .1em #ff5fdc;--lane-text:#b9b3dd;--count:#25e4ff;
+ --ly-font:Mitr;--ly-fill:#fff;--ly-stroke:#07051a;--ly-stroke-w:.17em;--ly-shadow:0 .05em .22em #000a;--ly-wipe:linear-gradient(90deg,#1fe9ff,#46b6ff 34%,#ff3ddb 74%);--ly-edge:#fff;
+ --dim-color:#05030f;--star:#ffd84a;--star-off:#ffffff2e}
+.panel{background:linear-gradient(180deg,#221c5ae0,#120e36eb);border:.1rem solid #9a8df0b8;border-radius:1.2rem;box-shadow:0 .6rem 2rem #0007,inset 0 0 2rem #6b5cff1f}
+.card{background:#ffffff0d;border:.08rem solid #8f82e066;border-radius:.9rem}
+.card.pick,.card:hover.can{background:#6b5cff40;border-color:#b6abff}
+
+/* ================= ธีมงานวัด: cream, red and gold of a temple fair */
+[data-theme=fair]{
+ --page:#0c1a33;--text:#4a0d12;--soft:#8c5a3c;--focus:#ffb300;--scroll:#c99537;--line:#c9953766;--hover:#b0142014;--bad:#b3121f;
+ --r-btn:.9rem;--btn:transparent;--btn-text:#5a0d14;--btn-border:.5rem solid transparent;--btn-shadow:none;
+ --main:transparent;--on-main:#fff6dc;--main-flat:#c11a28;--main-border:.5rem solid transparent;--main-shadow:none;
+ --chip:#fffaf0;--chip-text:#4a0d12;--chip-border:.09rem solid #cfa052;--chip-label:#a81522;--chip-label-text:#fff3d6;
+ --field:#fffaf0;--field-border:.11rem solid #cfa052;--field-text:#4a0d12;--field-soft:#a9805e;--menu:#fff7e6;--menu-text:#4a0d12;
+ --track:#e2cfa8;--knob:#fff8e6;--knob-ring:#d59a2b;--avatar-ring:#dba63e;--badge:#c11a28;--seek:#e8cf9c;
+ --score:#fff3cf;--score-glow:0 .06em 0 #5c060d;--lane-text:#ffe9bd;--count:#ffd93b;
+ --ly-font:Mitr;--ly-fill:#fff8e3;--ly-stroke:#0d0a08;--ly-stroke-w:.18em;--ly-shadow:0 .05em .2em #0008;--ly-wipe:linear-gradient(180deg,#fff06a 15%,#ffc800 85%);--ly-edge:#fff2a8;
+ --dim-color:#0a0f1e;--star:#ffcf33;--star-off:#5c060d88}
+[data-theme=fair] .panel{background:none;border:1.35rem solid transparent;border-image:url(../img/ui/fair-panel.svg) 34 fill/1.7rem/0 stretch;box-shadow:none;border-radius:0;filter:drop-shadow(0 .4rem .7rem #0008)}
+[data-theme=fair] .card{background:none;border:.6rem solid transparent;border-image:url(../img/ui/fair-row.svg) 20 fill/.8rem/0 stretch;border-radius:0}
+[data-theme=fair] .card:hover.can{filter:brightness(1.03)}
+[data-theme=fair] .card.pick{outline:.2rem solid var(--main-flat);outline-offset:-.12rem;border-radius:.7rem}
+[data-theme=fair] .btn:not(.ghost){border-image:url(../img/ui/fair-btn.svg) 28 fill/1rem/0 stretch;padding-block:0;filter:drop-shadow(0 .12rem .12rem #5c060d55)}
+[data-theme=fair] .btn.main,[data-theme=fair] .btn.on{border-image:url(../img/ui/fair-btn-red.svg) 28 fill/1rem/0 stretch}
+[data-theme=fair] .btn:hover:not(:disabled):not(.ghost){filter:brightness(1.07) drop-shadow(0 .12rem .12rem #5c060d55)}
+[data-theme=fair] .btn.ghost{color:var(--text)}
+[data-theme=fair] .seg button.on{background:linear-gradient(180deg,#cf2231,#970f1b)}
+[data-theme=fair] .crest::before{content:'';position:absolute;left:50%;top:-3.3rem;width:8.4rem;height:3.3rem;transform:translateX(-50%);background:url(../img/ui/fair-crest.svg) center/contain no-repeat;pointer-events:none}
+[data-theme=fair] .songcard{padding:.1rem .8rem}
+[data-theme=fair] .scorebox{width:15.5rem;height:15.5rem;border:0;border-image:none;filter:drop-shadow(0 .5rem .8rem #0009);flex-direction:column;justify-content:center;gap:.1rem;padding:0;border-radius:50%;
+ background:radial-gradient(circle,#a3131f 0 55%,#e7b23e 56% 58%,#8b0f19 59% 88%,#f0bd48 89% 95%,#9a6a14 97%);right:1.2cqw}
+[data-theme=fair] .scorebox::before{content:'';position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(#0000 0 20deg);pointer-events:none}
+[data-theme=fair] .scorebox .bulbs{position:absolute;inset:0}
+[data-theme=fair] .scorebox .bulbs i{position:absolute;left:50%;top:50%;width:1.15rem;height:1.15rem;margin:-.575rem;border-radius:50%;background:radial-gradient(circle,#fffbe6 25%,#ffd97a 60%,#f2a93400 100%);box-shadow:0 0 .7rem #ffd97a;transform:rotate(calc(var(--i)*20deg)) translateY(-5.75rem);animation:bulb 1.2s calc(var(--i)*-.6s) infinite steps(1)}
+@keyframes bulb{50%{filter:brightness(.62)}}
+[data-theme=fair] .scorebox .total{font-size:4.6rem;line-height:.98}
+[data-theme=fair] .scorebox .stars{gap:.05rem}
+[data-theme=fair] .scorebox .star{width:1.5rem;height:1.5rem}
+[data-theme=fair] .scorebox .combo{font-size:1.7rem;line-height:1.1}
+[data-theme=fair] .scorebox .rule{display:none}
+[data-theme=fair] .stage{--lane-top:23cqh;--lane-h:18cqh;--words-gap:1cqh}
+[data-theme=fair] .stage:is(.with-chords,.with-tab){--lane-top:18.5cqh;--lane-h:12.5cqh}
+[data-theme=fair] .stage.nolane{--lane-h:0cqh}
+[data-theme=fair] .lane{background:none;border:0;border-image:none;filter:none;left:9cqw;right:20cqw}
+[data-theme=fair] .strip{left:9cqw;right:20cqw;background:#0b1730c9;border:.12rem solid #f0bd48aa;border-image:none;border-radius:1rem;filter:none}
+[data-theme=fair] .feed{top:18.2rem}
+[data-theme=fair] .feedcard .many{color:var(--main-flat)}
+
+/* ================= ธีมทะเล: white cards by the sea */
+[data-theme=sea]{
+ --page:#7fc4ee;--text:#16264f;--soft:#5f7396;--focus:#ff6b5e;--scroll:#a9c6e2;--line:#c6d5e8;--hover:#16264f10;--bad:#d93a2f;
+ --r-btn:1.1rem;--btn:#fff;--btn-text:#16264f;--btn-border:.09rem solid #d7e2f0;--btn-shadow:0 .15rem .5rem #1b3f7a22;
+ --main:linear-gradient(180deg,#ff7468,#fa4b44);--on-main:#fff;--main-flat:#fb544c;--main-border:.09rem solid #ff8f85;--main-shadow:0 .25rem .9rem #ff5a5055;
+ --chip:#fff;--chip-text:#16264f;--chip-border:.09rem solid #cfe0ee;--chip-label:#bdf0d6;--chip-label-text:#16264f;
+ --field:#f4f9ff;--field-border:.09rem solid #cddcec;--field-text:#16264f;--field-soft:#7d92b2;--menu:#fff;--menu-text:#16264f;
+ --track:#d5dfeb;--knob:#fff;--knob-ring:#fb544c;--avatar-ring:#fff;--badge:#fb544c;--seek:#dfe9f5;
+ --score:#fb4f47;--score-glow:none;--lane-text:#3b5f8c;--count:#fb544c;
+ --ly-font:Mitr;--ly-fill:#101b45;--ly-stroke:#fff;--ly-stroke-w:.19em;--ly-shadow:0 .03em .16em #1b4d8a66;--ly-wipe:linear-gradient(180deg,#ff6a5e,#f5342f);--ly-edge:#ffd0cb;
+ --dim-color:#eaf6ff;--star:#ffb400;--star-off:#16264f24}
+[data-theme=sea] .panel{background:#fffffff2;border:0;border-radius:1.7rem;box-shadow:0 .5rem 1.8rem #1b4d8a33}
+[data-theme=sea] .card{background:#f5f9fe;border:.08rem solid #dbe6f2;border-radius:1.1rem}
+[data-theme=sea] .card.pick,[data-theme=sea] .card:hover.can{background:#e3fbef;border-color:#7ed9ae}
+[data-theme=sea] .lane{background:#ffffff94;border:.16rem solid #fff}
+
+/* ================= ธีมวงดนตรีสด: warm show lights, the band is the picture */
+[data-theme=band]{
+ --page:#0b0910;--text:#fff6e6;--soft:#cdbfa6;--focus:#ffd166;--scroll:#8a744a;--line:#e8c98444;--hover:#ffffff15;--bad:#ff9a8a;
+ --r-btn:.8rem;--btn:linear-gradient(180deg,#3a3040,#241d2b);--btn-text:#fff6e6;--btn-border:.08rem solid #a98f5f;--btn-shadow:none;
+ --main:linear-gradient(180deg,#ffd76a,#f59a23);--on-main:#2a1600;--main-flat:#ffb938;--main-border:.08rem solid #ffe6a3;--main-shadow:0 0 1.1rem #ffae3355;
+ --chip:#1b1520;--chip-text:#fff6e6;--chip-border:.08rem solid #8a744a;--chip-label:#6b4a12;--chip-label-text:#ffe9bd;
+ --field:#17121be6;--field-border:.08rem solid #8a744a;--field-text:#fff6e6;--field-soft:#a3957b;--menu:#241d2b;--menu-text:#fff6e6;
+ --track:#54475c;--knob:#fff;--knob-ring:#ffb938;--avatar-ring:#ffd76a;--badge:#e8452c;--seek:#ffffff38;
+ --score:#ffd76a;--score-glow:0 0 .3em #ff9a2288;--lane-text:#d9c9a8;--count:#ffc83d;
+ --ly-font:Mitr;--ly-fill:#fff;--ly-stroke:#0c0709;--ly-stroke-w:.18em;--ly-shadow:0 .05em .25em #000b;--ly-wipe:linear-gradient(180deg,#ffe66b 15%,#ff9d1c 85%);--ly-edge:#fff0b8;
+ --dim-color:#050308;--star:#ffd04a;--star-off:#ffffff2b}
+[data-theme=band] .panel{background:linear-gradient(180deg,#1d1722d9,#110d15e6);border:.08rem solid #d9b36a80;border-radius:1.1rem;box-shadow:0 .5rem 1.8rem #0008}
+[data-theme=band] .card{background:#ffffff0c;border:.08rem solid #a98f5f66;border-radius:.9rem}
+[data-theme=band] .card.pick,[data-theme=band] .card:hover.can{background:#ffb93826;border-color:#ffd76a}
+[data-withband] .stage:not(.nolane){--lane-h:14cqh}
+[data-theme=fair][data-withband] .stage{--lane-top:18.5cqh}
+[data-theme=fair][data-withband] .stage:not(.nolane){--lane-h:12.5cqh}
+[data-withband] .stage.with-chords.with-tab{--strip-h:16cqh}
+[data-theme=band] .lane{background:#110d15a6}
+[data-withband] .stage.stage .words{top:auto;height:33cqh;bottom:13.5cqh;gap:.4cqh}
+@container stage (max-aspect-ratio:.8){[data-withband] .stage.stage .words{height:24cqh;bottom:17cqh}}
+
+/* ---------- colours of the melody lane */
+:root,[data-theme=neon]{--lane-hit:#2be8ff;--lane-past:#1d6f93;--lane-next:#ff3ddb;--lane-edge:#ffffff30;--lane-voice:#fff;--lane-grid:#ffffff1f;--lane-now:#6fdcff}
+[data-theme=fair]{--lane-hit:#ffdf3d;--lane-past:#7d1019;--lane-next:#c5202e;--lane-edge:#ffd76a;--lane-voice:#fff1a0;--lane-grid:#ffffff38;--lane-now:#ffe9ae}
+[data-theme=sea]{--lane-hit:#38cf8c;--lane-past:#b9dccb;--lane-next:#ff7a70;--lane-edge:#ffffff;--lane-voice:#fb4f47;--lane-grid:#3b6ea52b;--lane-now:#fb544c}
+[data-theme=band]{--lane-hit:#ffc83d;--lane-past:#7a5a22;--lane-next:#f7ead0;--lane-edge:#0007;--lane-voice:#fff;--lane-grid:#ffffff1c;--lane-now:#ffb938}
+:root{--j1:#ffd93b;--j2:#4be3a4;--j3:#6fd0ff}
+[data-theme=sea]{--j1:#e08600;--j2:#12946a;--j3:#2673d1;--ly-edge:transparent}
+
+/* ---------- chords and tablature */
+:root,[data-theme=neon]{--strip-text:#f4f1ff;--strip-soft:#b9b3dd;--strip-line:#a79cf08c;--strip-box:#3a2f96;--strip-box-text:#fff;--strip-hot:#25e4ff;--strip-hot-text:#04121f;--strip-num:#2a2170;--strip-num-text:#fff;--tag:#8ff4ff;--tag-on:#ffd84a}
+[data-theme=fair]{--strip-text:#fff3d6;--strip-soft:#e9cf9a;--strip-line:#ffe9b88c;--strip-box:#a81522;--strip-box-text:#fff3d6;--strip-hot:#ffd23f;--strip-hot-text:#4a0d12;--strip-num:#8b0f19;--strip-num-text:#fff3d6;--tag:#ffd23f;--tag-on:#fff}
+[data-theme=sea]{--strip-text:#16264f;--strip-soft:#5f7396;--strip-line:#7f9cc0;--strip-box:#d9f3e7;--strip-box-text:#16264f;--strip-hot:#fb544c;--strip-hot-text:#fff;--strip-num:#fff;--strip-num-text:#16264f;--tag:#0b7a58;--tag-on:#e0302a}
+[data-theme=band]{--strip-text:#fff6e6;--strip-soft:#cdbfa6;--strip-line:#e8c98480;--strip-box:#4a3517;--strip-box-text:#ffe9bd;--strip-hot:#ffb938;--strip-hot-text:#2a1600;--strip-num:#33240f;--strip-num-text:#ffe9bd;--tag:#ffd76a;--tag-on:#fff}

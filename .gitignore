@@ -1,0 +1,18 @@
+bin/
+obj/
+out/
+.vs/
+*.user
+*.log
+# songs and other people's sound fonts never belong here
+*.emk
+*.EMK
+*.mid
+*.kar
+*.lyr
+*.cur
+*.dbf
+*.DBF
+*.sf2
+*.SF2
+!assets/sounds/GeneralUser-GS.sf2
