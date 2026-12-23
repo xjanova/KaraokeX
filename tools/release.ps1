@@ -19,6 +19,8 @@ foreach ($f in 'KaraokeX.exe', 'web\index.html', 'sounds\GeneralUser-GS.sf2', 'L
 $bad = Get-ChildItem $app -Recurse -File | Where-Object { $_.Extension -in '.emk', '.mid', '.kar', '.lyr', '.cur', '.dbf' -or ($_.Extension -eq '.sf2' -and $_.Name -ne 'GeneralUser-GS.sf2') }
 if ($bad) { throw "these files must not be published: $($bad.Name -join ', ')" }
 
+# Windows PowerShell would write folder names with backslashes, which other unzip programs dislike
+[AppContext]::SetSwitch('Switch.System.IO.Compression.ZipFile.UseBackslash', $false)
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $zip = Join-Path $release "KaraokeX-$version-win-x64.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($app, $zip, [IO.Compression.CompressionLevel]::Optimal, $true)
@@ -29,5 +31,5 @@ if (-not $iscc) { throw 'Inno Setup 6 is needed: https://jrsoftware.org/isdl.php
 if ($LASTEXITCODE) { throw 'installer failed' }
 
 $sums = Get-ChildItem $release -File | ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name }
-$sums | Out-File (Join-Path $release 'SHA256SUMS.txt') -Encoding ascii
+[IO.File]::WriteAllText((Join-Path $release 'SHA256SUMS.txt'), ($sums -join "`n") + "`n")
 Get-ChildItem $release -File | ForEach-Object { '{0,8:N1} MB  {1}' -f ($_.Length / 1MB), $_.Name }
