@@ -15,7 +15,7 @@ public sealed class WavWriter : IDisposable
     public WavWriter(string path, int rate)
     {
         _rate = rate;
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         _file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read, 1 << 16);
         Header();
     }
