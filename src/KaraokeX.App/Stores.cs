@@ -8,6 +8,8 @@ public sealed class Performance
     public string Title { get; set; } = "";
     public string Artist { get; set; } = "";
     public string Singer { get; set; } = "";
+    /// <summary>Who that is, see <see cref="People"/>; empty when nobody was chosen.</summary>
+    public string Person { get; set; } = "";
     public int Avatar { get; set; }
     public int Total { get; set; }
     public int Stars { get; set; }
@@ -21,6 +23,7 @@ public sealed class Performance
 public sealed class Giver
 {
     public DateTime At { get; set; }
+    public string Person { get; set; } = "";
     public string Name { get; set; } = "";
     public int Avatar { get; set; }
     public int Points { get; set; }
@@ -46,12 +49,16 @@ public sealed class Memory
     public void Repair()
     {
         Favourites ??= []; History ??= []; Songs ??= []; Queue ??= []; Xman ??= []; Givers ??= [];
+        History.RemoveAll(p => p is null); Givers.RemoveAll(g => g is null); Queue.RemoveAll(q => q is null);
+        foreach (var p in History) p.Person ??= "";
+        foreach (var g in Givers) g.Person ??= "";
+        foreach (var q in Queue) q.Person ??= "";
         if (Givers.Count > 1000) Givers.RemoveRange(0, Givers.Count - 1000);
         if (History.Count > 3000) History.RemoveRange(0, History.Count - 3000);
     }
 
     /// <summary>A karaoke night ends in the morning, so the day changes at six.</summary>
-    private static DateTime Night(DateTime t) => t.AddHours(-6).Date;
+    internal static DateTime Night(DateTime t) => t.AddHours(-6).Date;
 
     public List<Performance> Tonight(int limit)
     {
@@ -61,11 +68,12 @@ public sealed class Memory
 
     public List<Giver> GiversTonight() { var today = Night(DateTime.Now); return [.. Givers.Where(g => Night(g.At) == today).OrderByDescending(g => g.Points)]; }
 
-    public void Gave(string name, int avatar, int points)
+    public void Gave(string person, string name, int avatar, int points)
     {
-        var g = GiversTonight().Find(x => x.Name == name);
-        if (g is null) Givers.Add(g = new Giver { Name = name });
+        var g = GiversTonight().Find(x => person.Length > 0 ? x.Person == person : x.Person.Length == 0 && x.Name == name);
+        if (g is null) Givers.Add(g = new Giver { Person = person });
         g.At = DateTime.Now;
+        g.Name = name;
         g.Avatar = avatar;
         g.Points = (int)Math.Min(1_000_000_000L, (long)g.Points + points);
     }
@@ -79,6 +87,7 @@ public sealed class QueueItem
     public string Artist { get; set; } = "";
     public string Key { get; set; } = "";
     public string Singer { get; set; } = "";
+    public string Person { get; set; } = "";
     public int Avatar { get; set; }
     public bool Phone { get; set; }
     /// <summary>Number of a video on the XMAN Studio site; 0 = a song of the library.</summary>

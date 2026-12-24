@@ -132,7 +132,7 @@ internal sealed partial class Site : IDisposable
 
     private Task<(int Status, JsonElement? Answer)> Post(string path, Dictionary<string, string> body) => PostTo(Api(path), body);
 
-    private async Task<(int Status, JsonElement? Answer)> PostTo(Uri to, Dictionary<string, string> body)
+    private async Task<(int Status, JsonElement? Answer)> PostTo(Uri to, object body)
     {
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         try
@@ -146,7 +146,7 @@ internal sealed partial class Site : IDisposable
     }
 
     private static bool Flag(JsonElement a, string name) => a.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;
-    private static string Text(JsonElement a, string name) => a.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
+    public static string Text(JsonElement a, string name) => a.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? "" : "";
     public void Dispose() => _http.Dispose();
 }
 

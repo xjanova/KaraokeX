@@ -1,5 +1,5 @@
 // Finding songs and lining them up. The same parts serve the start page and the drawer beside the stage.
-import { S, h, fill, icon, button, iconButton, choose, avatar, avatars, on, ask, tell, toast, dialog, confirm, count, time, setUi, ui, mayChange } from './core.js'
+import { S, h, fill, icon, button, iconButton, choose, avatar, avatars, face, on, ask, tell, toast, dialog, confirm, count, time, setUi, ui, mayChange } from './core.js'
 import * as xman from './xman.js'
 import { welcome } from './library.js'
 
@@ -125,7 +125,7 @@ export function queue() {
 }
 function item(q, i) {
   const handle = h('span.handle', { title: 'ลากเพื่อสลับคิว' }, icon('drag'))
-  const e = h('div.item.card', { role: 'listitem' }, h('span.n.num', i + 1), avatar(q.singer, q.avatar), h('div.names', h('div.t.clip', { title: q.title }, q.title), h('div.a.clip', q.phone && icon('phone'), q.video > 0 && h('span.tag', 'วีดีโอ'), [q.singer, q.artist].filter(Boolean).join(' · '))),
+  const e = h('div.item.card', { role: 'listitem' }, h('span.n.num', i + 1), face(q.person, q.singer, q.avatar), h('div.names', h('div.t.clip', { title: q.title }, q.title), h('div.a.clip', q.phone && icon('phone'), q.video > 0 && h('span.tag', 'วีดีโอ'), [q.singer, q.artist].filter(Boolean).join(' · '))),
     i > 0 && iconButton('up', 'ร้องเป็นเพลงถัดไป', () => tell('queue.move', { uid: q.uid, to: 0 }), 'ghost small'), iconButton('play', 'ร้องเลย', () => sing2(q), 'ghost small'), iconButton('close', 'เอาออกจากคิว', () => tell('queue.remove', { uid: q.uid }), 'ghost small'), handle)
   e.uid = q.uid
   handle.addEventListener('pointerdown', ev => drag(ev, e, handle))
@@ -167,19 +167,20 @@ function drag(ev, e, handle) {
 
 export function singers() {
   const now = S.singers.list.find(s => s.id === S.singers.current)
-  fill(who, h('span.muted', 'ผู้ร้อง'), now && avatar(now.name, now.avatar),
+  fill(who, h('span.muted', 'ผู้ร้อง'), now && face(now.id, now.name, now.avatar),
     choose([['', 'ไม่ระบุชื่อ'], ...S.singers.list.map(s => [s.id, s.name])], S.singers.current, v => tell('singer.select', { singer: v }), 'ผู้ร้องที่จะจองให้'),
     now && iconButton('user', 'แก้ชื่อหรือลบ', () => edit(now), 'ghost'), iconButton('plus', 'เพิ่มชื่อผู้ร้อง', () => edit(null)))
 }
-function edit(s) {
-  let face = s?.avatar ?? 0
+/** Name and picture of somebody in the singers' list; a guest whose name is saved here joins the list. */
+export function edit(s) {
+  let look = s?.avatar ?? 0
   const name = h('input', { type: 'text', maxlength: '24', placeholder: 'ชื่อเล่นก็ได้', value: s?.name ?? '', 'aria-label': 'ชื่อผู้ร้อง', autofocus: true })
-  const faces = h('div.faces'), draw = () => fill(faces, avatars.size ? [0, ...avatars].map(n => h('button', { type: 'button', class: n === face ? 'on' : '', 'aria-label': `รูปที่ ${n}`, onclick: () => { face = n; draw() } }, avatar(name.value, n))) : null)
-  const save = async () => { try { await ask('singer.save', { singer: s?.id, name: name.value, avatar: face }); d.close() } catch (e) { toast(e.message, 'error') } }
+  const faces = h('div.faces'), draw = () => fill(faces, avatars.size ? [0, ...avatars].map(n => h('button', { type: 'button', class: n === look ? 'on' : '', 'aria-label': `รูปที่ ${n}`, onclick: () => { look = n; draw() } }, avatar(name.value, n))) : null)
+  const save = async () => { try { await ask('singer.save', { singer: s?.id, name: name.value, avatar: look }); d.close() } catch (e) { toast(e.message, 'error') } }
   name.addEventListener('keydown', e => { if (e.key === 'Enter') save() })
   name.addEventListener('input', draw)
   draw()
-  const d = dialog(s ? 'แก้ชื่อผู้ร้อง' : 'เพิ่มผู้ร้อง', [name, faces, h('div.row.end', s && button('ลบชื่อนี้', 'trash', async () => { if (await confirm('ลบชื่อนี้ไหม', `“${s.name}” จะหายจากรายชื่อ คะแนนที่ร้องไปแล้วยังอยู่`, 'ลบ', true)) { tell('singer.delete', { singer: s.id }); d.close() } }, 'danger'), h('span.grow'), button('บันทึก', 'check', save, 'main'))])
+  const d = dialog(s ? 'แก้ชื่อผู้ร้อง' : 'เพิ่มผู้ร้อง', [name, faces, h('div.row.end', S.singers.list.some(x => x.id === s?.id) && button('เอาออกจากรายชื่อ', 'trash', async () => { if (await confirm('เอาชื่อนี้ออกไหม', `“${s.name}” จะหายจากรายชื่อผู้ร้อง เลเวล แรงก์ และโทรฟี่ยังอยู่ที่หน้า “แรงก์”`, 'เอาออก', true)) { tell('singer.delete', { singer: s.id }); d.close() } }, 'danger'), h('span.grow'), button('บันทึก', 'check', save, 'main'))])
   name.focus()
 }
 
