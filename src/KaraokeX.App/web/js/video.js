@@ -1,6 +1,6 @@
 // The video on stage. A page of the XMAN Studio site plays it inside a frame; this file steers that page and tells
 // the program where it is. The second screen shows the same film without sound and follows the first.
-import { S, h, on, ask, main, sings } from './core.js'
+import { S, h, on, ask, main, onAir, sings } from './core.js'
 import { userFile } from './host.js'
 
 const cover = h('img', { alt: '' }), wait = h('div.spinner')
@@ -9,7 +9,8 @@ let frame = null, uid = 0, origin = '', ready = false, sent = {}, place = 0, pla
 
 const post = m => frame?.contentWindow?.postMessage(m, origin)
 const tellNow = (cmd, m) => { if (main) ask(cmd, { uid, ...m }).catch(() => {}) }
-export const showing = () => S.state.now?.video > 0 && (S.state.phase === 'singing' || S.state.phase === 'loading') && sings()
+// a player of YouTube may not be sent on to another site
+export const showing = () => !onAir && S.state.now?.video > 0 && (S.state.phase === 'singing' || S.state.phase === 'loading') && sings()
 
 function drop() { frame?.remove(); frame = null; ready = moving = false }
 
@@ -33,7 +34,7 @@ function steer() {
 }
 
 export function state() {
-  const v = sings() ? S.state.video : null // a screen that shows something else does not load the film
+  const v = sings() && !onAir ? S.state.video : null // a screen that shows something else does not load the film
   root.hidden = !showing()
   if (!root.hidden) { const file = S.song?.video && S.song.cover ? userFile(S.song.cover) : ''; cover.hidden = !file || ready; if (file && cover.getAttribute('src') !== file) cover.src = file }
   if (!v) { if (frame) drop() } else if (!frame || uid !== v.uid) open(v)

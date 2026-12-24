@@ -6,10 +6,11 @@ import { qr } from './gifts.js'
 import { places, put, below, withCams } from './cams.js'
 import { Shot, open_ } from './cam/shot.js'
 import { problems, devices, waiting } from './cam/feed.js'
+import * as air from './airpage.js'
 
 const body = h('div.pane')
 let tab = 'screens', screen = '', chosen = ''
-const tabs = h('div.tabs', { role: 'tablist' }, [['screens', 'จอแสดงผล', 'screen'], ['cams', 'กล้อง', 'camera']].map(([v, text, ic]) => h('button', { type: 'button', role: 'tab', 'data-v': v, onclick: () => go(v) }, icon(ic), h('span', text))))
+const tabs = h('div.tabs', { role: 'tablist' }, [['screens', 'จอแสดงผล', 'screen'], ['cams', 'กล้อง', 'camera'], ['air', 'ถ่ายทอดสด', 'live']].map(([v, text, ic]) => h('button', { type: 'button', role: 'tab', 'data-v': v, onclick: () => go(v) }, icon(ic), h('span', text))))
 
 // ---------------------------------------------------------------- drawing: pictures of cameras live on while the page around them changes
 const shots = new Map()
@@ -24,17 +25,18 @@ function shot(key, cam, options) {
 const rest = () => { for (const s of shots.values()) s.close(); shots.clear(); drawn = '' }
 const open = () => sheet.name() === 'live'
 /** What a slider changes does not need a new page. */
-const loose = /(^|\.)(camSize|camFade|camX|camY|zoom|light|soft|blur|near|key|rimColour|width|height)$/
-const shape = () => JSON.stringify([tab, screen, chosen, found, busy, S.screens, S.cams, tab === 'cams' ? S.state.phase === 'idle' : 0], (k, v) => loose.test(k) && typeof v !== 'object' ? undefined : v)
+const loose = /(^|\.)(camSize|camFade|camX|camY|zoom|light|soft|blur|near|key|rimColour|width|height|seconds|kbps|dropped)$/
+const shape = () => JSON.stringify([tab, screen, chosen, found, busy, S.screens, S.cams, tab === 'cams' ? S.state.phase === 'idle' : 0, tab === 'air' ? S.air : 0], (k, v) => loose.test(k) && typeof v !== 'object' ? undefined : v)
 function draw(force) {
   if (!open()) return
   const now = shape()
   if (now === drawn && !force) { refresh(); return }
+  if (tab === 'air' && !force && body.contains(document.activeElement) && document.activeElement.matches('input')) return // somebody is typing a key
   drawn = now
   for (const t of tabs.children) { t.classList.toggle('on', t.dataset.v === tab); t.setAttribute('aria-selected', String(t.dataset.v === tab)) }
   const at = body.scrollTop
   used = new Set()
-  fill(body, tab === 'screens' ? screensPage() : camsPage())
+  fill(body, tab === 'screens' ? screensPage() : tab === 'cams' ? camsPage() : air.page(() => draw(true), () => { screen = 'air'; go('screens') }))
   for (const [k, s] of shots) if (!used.has(k)) { s.close(); shots.delete(k) }
   refresh()
   body.scrollTop = at
@@ -65,15 +67,15 @@ const details = {
 }
 const themes = [['', 'ตามหน้าต่างหลัก'], ['neon', 'นีออน'], ['fair', 'งานวัด'], ['sea', 'ทะเล'], ['band', 'วงดนตรี']]
 
-const screenOf = () => S.screens.find(s => s.id === screen) ?? S.screens.find(s => s.on && !s.own && s.id !== 'main') ?? S.screens[0]
+const screenOf = () => S.screens.find(s => s.id === screen) ?? S.screens.find(s => s.on && !s.own && !s.air && s.id !== 'main') ?? S.screens[0]
 const title = s => s.id === 'main' ? 'หน้าต่างนี้' : s.name || `จอ ${s.number}`
 /** Everything except the scene and the theme is remembered for each scene, so that a screen can go back and forth. */
 const change = (s, name, v) => tellSoon('screen ' + s.id + name, 'screen.show', { screen: s.id, set: { [['scene', 'theme'].includes(name) ? name : sceneOf(s.ui) + '.' + name]: v } })
 
 function screenCard(s) {
-  const own = s.id === 'main', sw = !own && toggle(s.on, v => action('screen.on', { screen: s.id, on: v }), `เปิดจอ ${title(s)}`)
+  const own = s.id === 'main', sw = !own && !s.air && toggle(s.on, v => action('screen.on', { screen: s.id, on: v }), `เปิดจอ ${title(s)}`)
   return h('div.screencard.card.can', { class: s.id === screenOf().id ? 'pick' : '' },
-    h('button.grow', { type: 'button', 'aria-pressed': String(s.id === screenOf().id), onclick: () => { screen = s.id; draw() } }, h('span.monitor', { class: s.height > s.width ? 'upright' : '' }, own ? icon('home') : s.number), h('span.names', h('b.clip', title(s)), h('small.muted.num', own ? 'จอที่ใช้ควบคุม' : `${s.width}×${s.height}`))), sw)
+    h('button.grow', { type: 'button', 'aria-pressed': String(s.id === screenOf().id), onclick: () => { screen = s.id; draw() } }, h('span.monitor', { class: s.height > s.width ? 'upright' : '' }, own ? icon('home') : s.air ? icon('live') : s.number), h('span.names', h('b.clip', title(s)), h('small.muted.num', own ? 'จอที่ใช้ควบคุม' : s.air ? (s.on ? 'กำลังไลฟ์' : 'ไม่ขึ้นจอในห้อง') : `${s.width}×${s.height}`))), sw)
 }
 
 const shapeOf = s => s.id === 'main' ? innerWidth / innerHeight : s.width / s.height || 16 / 9
@@ -113,13 +115,13 @@ function screensPage() {
   const s = screenOf()
   if (!s) return h('div.spinner')
   screen = s.id
-  const mine = s.id === 'main', sc = sceneOf(s.ui), get = name => uiOf(s.ui, name), others = S.screens.filter(x => x.id !== 'main' && !x.own), live = S.cams.list.filter(c => c.on)
+  const mine = s.id === 'main', sc = sceneOf(s.ui), get = name => uiOf(s.ui, name), others = S.screens.filter(x => x.id !== 'main' && !x.own && !x.air), live = S.cams.list.filter(c => c.on)
   const has = name => s.ui[sc + '.' + name] ?? s.ui[name] ?? null
   return [
     h('div.screencards', S.screens.filter(x => !x.own).map(screenCard)),
     others.length ? h('div.wraprow', button('ดูเลขจอ', 'eye', () => tell('screen.names'), 'small'), h('span.muted', 'เลขใหญ่จะขึ้นบนทุกจอครู่หนึ่ง จะได้รู้ว่าจอไหนคือจอไหน')) : h('p.muted', 'ต่อทีวีหรือจอเพิ่มด้วยสาย HDMI (ทีวีไร้สายกด ⊞ + K) แล้วเลือก “ขยายจอ” ใน Windows จอใหม่จะขึ้นที่นี่เอง'),
-    h('div.showhead', h('div.showpic', { style: { flexBasis: `${(15 * shapeOf(s)).toFixed(1)}rem` } }, preview(s)), h('div.grow', h('h3', `${title(s)} แสดง`), h('p.muted', !mine && !s.on ? 'จอนี้ยังปิดอยู่ ตั้งค่าไว้ก่อนได้ แล้วค่อยเปิดสวิตช์ด้านบน' : scenes[sc][0]),
-      !mine && !s.on && button('เปิดจอนี้', 'screen', () => action('screen.on', { screen: s.id, on: true }), 'main'))),
+    h('div.showhead', h('div.showpic', { style: { flexBasis: `${(15 * shapeOf(s)).toFixed(1)}rem` } }, preview(s)), h('div.grow', h('h3', `${title(s)} แสดง`), h('p.muted', s.air ? 'คนดูไลฟ์เห็นภาพนี้ โดยไม่มีปุ่มควบคุมและ QR ของในห้อง' : !mine && !s.on ? 'จอนี้ยังปิดอยู่ ตั้งค่าไว้ก่อนได้ แล้วค่อยเปิดสวิตช์ด้านบน' : scenes[sc][0]),
+      s.air && button('ไปหน้าถ่ายทอดสด', 'live', () => go('air'), 'small'), !mine && !s.air && !s.on && button('เปิดจอนี้', 'screen', () => action('screen.on', { screen: s.id, on: true }), 'main'))),
     h('div.scenes', Object.keys(scenes).filter(v => !mine || ['karaoke', 'singer'].includes(v)).map(v => h('button.scene.card.can', { type: 'button', class: v === sc ? 'pick' : '', 'aria-pressed': String(v === sc), onclick: () => change(s, 'scene', v) }, drawing(v), h('b', scenes[v][0]), h('small.muted', scenes[v][1])))),
     sc === 'picture' && h('div.wraprow', button(get('picture') ? 'เปลี่ยนรูป' : 'เลือกรูป', 'folder', () => action('screen.picture', {}, r => r && change(s, 'picture', r.name)), 'main'), get('picture') && segments([['cover', 'เต็มจอ'], ['contain', 'เห็นทั้งรูป']], get('pictureFit'), v => change(s, 'pictureFit', v))),
     withCams.includes(sc) && [h('h3', 'กล้องบนจอนี้'), !live.length && h('p.muted', S.cams.list.length ? 'ยังไม่มีกล้องที่กดขึ้นจอ' : 'ยังไม่ได้ต่อกล้อง', ' ', button('ไปหน้ากล้อง', 'camera', () => go('cams'), 'small')),
@@ -132,7 +134,7 @@ function screensPage() {
     details[sc].length > 0 && [h('h3', 'สิ่งที่อยู่บนจอ'), h('div.optgrid', details[sc].filter(n => !mine || !['foot', 'chords', 'tab'].includes(n)).map(n => opt(names[n], '', toggle(get(n), v => change(s, n, v), names[n]))))],
     !mine && !['black', 'picture'].includes(sc) && [h('h3', 'หน้าตาของจอนี้'), h('label.field', h('span', 'ธีม'), segments(themes, s.ui.theme ?? '', v => change(s, 'theme', v || null))),
       ['karaoke', 'singer', 'words'].includes(sc) && h('label.field', h('span', 'ขนาดเนื้อเพลง'), segments([[0.8, 'เล็ก'], [1, 'ปกติ'], [1.2, 'ใหญ่'], [1.4, 'ใหญ่มาก'], [1.7, 'ใหญ่ที่สุด']], get('lyricSize'), v => change(s, 'lyricSize', v)))],
-    h('div.wraprow.foothold', !mine && others.length > 1 && button('ใช้แบบนี้กับทุกจอ', 'screen', () => action('screen.show', { screen: s.id, all: true }, () => toast('ทุกจอแสดงแบบเดียวกันแล้ว'))),
+    h('div.wraprow.foothold', !mine && !s.air && others.length > 1 && button('ใช้แบบนี้กับทุกจอ', 'screen', () => action('screen.show', { screen: s.id, all: true }, () => toast('ทุกจอแสดงแบบเดียวกันแล้ว'))),
       Object.keys(s.ui).some(k => has(k) !== null || k.includes('.')) && button('กลับค่าเริ่มต้น', 'repeat', () => action('screen.show', { screen: s.id, reset: true }))),
   ]
 }
@@ -253,6 +255,7 @@ function camsPage() {
 
 /** What may change without a new page. */
 function refresh() {
+  if (tab === 'air') { air.refresh(body); return }
   if (tab === 'screens') { stagePicture?.lay(); return }
   for (const [k, s] of shots) {
     const c = S.cams.list.find(x => k.endsWith(x.id))
@@ -273,7 +276,8 @@ setInterval(() => {
 }, 1000)
 
 on('screens', () => { if (tab === 'screens') draw() })
+on('air', () => { if (tab === 'air') draw() })
 on('cams', () => draw())
 on('state', () => { if (tab === 'cams') draw() })
 export const show = v => { tab = v; open() ? draw() : sheet.open('live') }
-sheet.define('live', 'กล้องและจอ', 'right', () => ({ body: [tabs, body], shown: () => { ask('screens').then(list => { S.screens = list; draw() }).catch(() => {}); draw(true) }, hidden: rest }), { width: '46rem', wide: true })
+sheet.define('live', 'กล้อง จอ และถ่ายทอดสด', 'right', () => ({ body: [tabs, body], shown: () => { ask('screens').then(list => { S.screens = list; draw() }).catch(() => {}); draw(true) }, hidden: rest }), { width: '46rem', wide: true })

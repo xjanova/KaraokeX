@@ -12,6 +12,7 @@ internal static class Native
     [DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint flags);
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32.dll")] public static extern bool ShowWindow(nint hwnd, int command);
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(nint hwnd, nint after, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] public static extern bool IsIconic(nint hwnd);
 
     public static void DarkTitle(Form f)
@@ -32,6 +33,8 @@ internal sealed class MainForm : Form, IShell
     private nint _handle;
     private FormWindowState _before = FormWindowState.Maximized;
     private volatile bool _full, _quitting;
+    private AirForm? _air;
+    private bool _awake;
 
     public MainForm(Show show)
     {
@@ -73,8 +76,15 @@ internal sealed class MainForm : Form, IShell
             e.Cancel = true;
             return;
         }
+        if (!_quitting && e.CloseReason == CloseReason.UserClosing && _show.IsOnAir
+            && MessageBox.Show(this, "กำลังถ่ายทอดสดอยู่ ปิดโปรแกรมแล้วไลฟ์จะจบทันที ปิดเลยไหม", "KaraokeX", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+        {
+            e.Cancel = true;
+            return;
+        }
         base.OnFormClosing(e);
         if (e.Cancel) return;
+        _air?.Close();
         SystemEvents.DisplaySettingsChanged -= MonitorsChanged;
         foreach (var s in _stages.Values.ToList()) s.Close();
         _screen.Dispose();
@@ -87,6 +97,7 @@ internal sealed class MainForm : Form, IShell
         var all = Monitors.All();
         foreach (var (id, s) in _stages.ToList())
             if (all.Find(m => m.Id == id) is { } m) s.Fill(m.Bounds); else s.Close();
+        _air?.PutAway();
         _show.MonitorsChanged();
     }
 
@@ -190,7 +201,30 @@ internal sealed class MainForm : Form, IShell
     public void KeepAwake(bool on)
     {
         if (!IsHandleCreated || IsDisposed) return;
-        BeginInvoke(() => Native.SetThreadExecutionState(0x80000000 | (on ? 0x3u : 0)));
+        BeginInvoke(() => { _awake = on; StayAwake(); });
+    }
+
+    private void StayAwake() => Native.SetThreadExecutionState(0x80000000 | (_awake || _air is not null ? 0x3u : 0));
+
+    public void OpenAir(int width, int height)
+    {
+        if (!IsHandleCreated || IsDisposed) return;
+        BeginInvoke(async () =>
+        {
+            _air?.Close();
+            var air = _air = new AirForm(_show, new Size(width, height));
+            air.FormClosed += (_, _) => { if (_air == air) _air = null; StayAwake(); };
+            air.Show();
+            StayAwake();
+            try { await air.Open(); } catch (Exception e) { Log.Error("air screen", e); air.Close(); _show.AirFailed("เปิดภาพสำหรับถ่ายทอดไม่ได้"); }
+        });
+    }
+
+    public void CloseAir() { if (IsHandleCreated && !IsDisposed) BeginInvoke(() => _air?.Close()); }
+
+    public void ClickAir(string script)
+    {
+        if (IsHandleCreated && !IsDisposed) BeginInvoke(async () => { try { if (_air is { } a) await a.Run(script); } catch (Exception e) { Log.Error("air start", e); } });
     }
 
     public void OpenFolder(string path) => BeginInvoke(() => { if (Directory.Exists(path)) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose(); });
@@ -242,6 +276,39 @@ internal sealed class StageForm : Form
     /// <summary>Windows wants to resize a window that comes to a monitor with another scale. This one always fills it.</summary>
     protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); Bounds = _place; }
     protected override void OnFormClosed(FormClosedEventArgs e) { _screen.Dispose(); base.OnFormClosed(e); }
+}
+
+/// <summary>The screen that is broadcast. It lies outside of all monitors, so nobody in the room sees it.</summary>
+internal sealed class AirForm : Form
+{
+    private readonly WebScreen _screen;
+    private readonly Size _size;
+
+    public AirForm(Show show, Size size)
+    {
+        _size = size;
+        Text = "KaraokeX live";
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        AutoScaleMode = AutoScaleMode.None;
+        ShowInTaskbar = false;
+        BackColor = Color.Black;
+        _screen = new WebScreen(this, show, "stage", App.Show.AirScreen);
+    }
+
+    protected override bool ShowWithoutActivation => true;
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000080; return p; } } // never active, not in Alt+Tab
+    /// <summary>Windows moves windows about when monitors come and go.</summary>
+    public void PutAway()
+    {
+        var all = SystemInformation.VirtualScreen;
+        Native.SetWindowPos(Handle, 1, all.Left - _size.Width - 400, all.Top - _size.Height - 400, _size.Width, _size.Height, 0x0410); // not active, no limit by the size of a monitor
+    }
+    public Task Open() => _screen.Open();
+    public Task Run(string script) => _screen.Click(script);
+    protected override void OnShown(EventArgs e) { base.OnShown(e); PutAway(); }
+    protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); PutAway(); }
+    protected override void OnFormClosed(FormClosedEventArgs e) { _screen.Dispose(); base.OnFormClosed(e); Dispose(); }
 }
 
 /// <summary>A big number in the corner of a monitor, so that the user knows which one is meant.</summary>

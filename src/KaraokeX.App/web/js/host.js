@@ -32,6 +32,9 @@ export function ask(cmd, args) {
 /** Like ask, but a problem is shown as a message by itself. */
 export const tell = (cmd, args) => ask(cmd, args).catch(e => { emit('toast', { text: e.message, kind: 'error' }) })
 
+/** Without an answer: the pictures of a broadcast. */
+export function send(cmd, args) { const m = { cmd, ...args }; if (view) view.postMessage(m); else if (socket?.readyState === 1) socket.send(JSON.stringify(m)) }
+
 /** For sliders: only the newest value of each kind travels, at most 25 times a second. */
 export function tellSoon(key, cmd, args) {
   const had = later.get(key)

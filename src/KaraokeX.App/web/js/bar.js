@@ -33,7 +33,7 @@ const honours = tool('trophy', 'แรงก์', 'honours', 'เลเวล �
 honours.style.position = 'relative'
 honours.append(wishes)
 on('coins', m => { wishes.hidden = !m.coins.wishes.length; wishes.textContent = m.coins.wishes.length })
-const tools = { songs, gifts: tool('gift', 'ของขวัญ', 'gifts', 'ส่งของขวัญ (G)'), honours, live: tool('live', 'กล้อง · จอ', 'live', 'กล้องมือถือ กล้อง USB และสิ่งที่แต่ละจอแสดง (L)'), sound: tool('sliders', 'เสียง', 'sound', 'SoundFont แมพเสียง มิกเซอร์ จูนเสียง ไมค์'), settings: tool('gear', 'ตั้งค่า', 'settings', 'ธีมและการตั้งค่า') }
+const tools = { songs, gifts: tool('gift', 'ของขวัญ', 'gifts', 'ส่งของขวัญ (G)'), honours, live: tool('live', 'กล้อง · จอ · ไลฟ์', 'live', 'กล้อง สิ่งที่แต่ละจอแสดง และถ่ายทอดสด (L)'), sound: tool('sliders', 'เสียง', 'sound', 'SoundFont แมพเสียง มิกเซอร์ จูนเสียง ไมค์'), settings: tool('gear', 'ตั้งค่า', 'settings', 'ธีมและการตั้งค่า') }
 const look = (ic, text, name, title) => h('button.btn.tool', { type: 'button', title, 'aria-pressed': 'false', onclick: () => setUi({ [name]: !ui(name) }) }, icon(ic), h('span', text))
 const looks = { chords: look('chord', 'คอร์ด', 'chords', 'แสดงคอร์ดเพลง (C)'), tab: look('tab', 'แท็บ', 'tab', 'แสดงแท็บกีตาร์ (T)') }
 const full = iconButton('full', 'เต็มจอ (F11)', () => tell('fullscreen'), 'ghost')
@@ -64,6 +64,8 @@ export function state() {
   micBtn.classList.toggle('on', !!s.mic.on && !bad)
   micBtn.classList.toggle('bad', bad)
   micBtn.title = bad ? `${mic.trouble(s.mic)} กดเพื่อหาไมค์` : (s.mic.on ? 'ปิดไมค์' : 'เปิดไมค์') + ' (M)'
+  tools.live.classList.toggle('onair', S.air.on)
+  tools.live.lastChild.textContent = S.air.on ? 'กำลังไลฟ์' : 'กล้อง · จอ · ไลฟ์'
   fill(full, icon(s.full ? 'unfull' : 'full'))
 }
 export function queue() {

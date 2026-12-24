@@ -19,7 +19,7 @@ internal sealed partial class Show
     {
         if (_set.Screens.Find(s => s.Id == id) is { } known) return known;
         // television sets come and go; forget the oldest that is not in use
-        if (_set.Screens.Count >= 40 && _set.Screens.FindIndex(s => !s.On && s.Id != "main") is >= 0 and var i) _set.Screens.RemoveAt(i);
+        if (_set.Screens.Count >= 40 && _set.Screens.FindIndex(s => !s.On && s.Id is not ("main" or AirScreen)) is >= 0 and var i) _set.Screens.RemoveAt(i);
         var fresh = new ScreenSetup { Id = id };
         _set.Screens.Add(fresh);
         return fresh;
@@ -35,6 +35,8 @@ internal sealed partial class Show
             var s = _set.Screens.Find(x => x.Id == m.Id);
             list.Add(new { id = m.Id, name = m.Name, number = ++n, width = m.Bounds.Width, height = m.Bounds.Height, primary = m.Primary, own = m.Id == own, on = s?.On ?? false, ui = s?.Ui ?? [] });
         }
+        var air = AirSize();
+        list.Add(new { id = AirScreen, name = "ภาพที่ถ่ายทอดสด", number = 0, width = air.Width, height = air.Height, primary = false, own = false, air = true, on = _air is not null, ui = _set.Screens.Find(s => s.Id == AirScreen)?.Ui ?? [] });
         return list;
     }
 
@@ -66,7 +68,7 @@ internal sealed partial class Show
     private void ChangeScreen(Args a)
     {
         var id = a.Text("screen", 40);
-        if (id != "main" && !AllScreens().Exists(m => m.Id == id)) throw new UserError("ไม่พบจอนี้แล้ว ตรวจว่าสายยังต่ออยู่");
+        if (id is not ("main" or AirScreen) && !AllScreens().Exists(m => m.Id == id)) throw new UserError("ไม่พบจอนี้แล้ว ตรวจว่าสายยังต่ออยู่");
         var s = Setup(id);
         if (a.Bool("reset", false)) s.Ui = [];
         Merge(s.Ui, a);

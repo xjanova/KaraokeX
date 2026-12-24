@@ -1,4 +1,4 @@
-import { emit, on, ask, tell } from './host.js'
+import { emit, on, ask, tell, report } from './host.js'
 
 /** Everything the program told us, in one place. */
 export const S = {
@@ -7,12 +7,14 @@ export const S = {
   favourites: new Set(), gifts: [], pads: [], ranking: [], options: {}, presets: [], programs: [], drums: {}, families: { melodic: [], drum: [] }, devices: { speakers: [], mics: [] }, phone: {},
   ui: {}, license: {}, xman: {}, update: { version: '', percent: -1 },
   /** all screens, and the settings in which this one differs from the main window */
-  screens: [], own: {}, cams: { list: [], pair: {} }, givers: [], face: false,
+  screens: [], own: {}, cams: { list: [], pair: {} }, air: { on: false, places: [] }, givers: [], face: false,
   /** everybody with a level and a rank, by id; the ten ranks; the rules and wishes about silver coins; the room for gold */
   people: new Map(), ranks: [], coins: { wishes: [], log: [] }, gold: {},
 }
 export const main = S.role !== 'stage'
 export const screenId = main ? 'main' : new URLSearchParams(location.search).get('screen') || 'main'
+/** This is the hidden screen that is broadcast: what helps only people in this room does not belong on it. */
+export const onAir = screenId === 'air'
 
 const defaults = { theme: 'neon', bandOver: false, bandSize: 'full', lyricSize: 1, lyricFont: 'Mitr', lyricBold: true, lyricCenter: false, background: '', dim: 0, scale: 1, lane: true, hits: true, lights: true, crowd: true, quality: 'auto', camera: true, chords: false, tab: false, simpleChords: false, capo: '0', tabFrom: '',
   songcard: true, score: true, feed: true, gifts: true, foot: true, picture: '', pictureFit: 'cover', cam: 'full', camSize: 1, camX: null, camY: null, camPick: '', camFade: 1 }
@@ -37,6 +39,7 @@ export function setUi(set) { Object.assign(S.ui, set); emit('ui-changed', set); 
 // kept here, so that everybody who listens sees the new state already
 on('screens', m => { S.screens = m.screens; S.own = S.screens.find(s => s.id === screenId)?.ui ?? {} })
 on('cams', m => { S.cams = m.cams })
+on('air', m => { S.air = m.air })
 on('people', m => { S.people = new Map(m.people.map(p => [p.id, p])); drawFaces() })
 on('person', m => { S.people.set(m.person.id, m.person); drawFaces(m.person.id) })
 on('coins', m => { S.coins = m.coins })
@@ -112,8 +115,9 @@ export function dial(o) {
   return box
 }
 export function toggle(value, onchange, label) {
-  const e = h('button.switch', { type: 'button', role: 'switch', 'aria-label': label, onclick: () => { e.set(!e.value); onchange(e.value) } })
-  e.set = v => { e.value = !!v; e.setAttribute('aria-checked', !!v) }
+  const e = h('button.switch', { type: 'button', role: 'switch', 'aria-label': label, onclick: () => { e.set(!on); onchange(on) } })
+  let on = false // not e.value: a button turns that into a text, and the text 'false' counts as true
+  e.set = v => { on = !!v; e.setAttribute('aria-checked', on) }
   e.set(value)
   return e
 }
@@ -216,4 +220,4 @@ export function giftPicture(id) {
 }
 export function giftImage(id, cls = '') { const e = h('img', { class: cls, alt: '' }); giftPicture(id).then(im => { e.src = im.src }); return e }
 
-export { emit, on, ask, tell }
+export { emit, on, ask, tell, report }
