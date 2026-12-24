@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 
 namespace KaraokeX.App;
@@ -13,7 +14,7 @@ internal sealed partial class Show
     private const int MaxPhones = 4;
 
     /// <summary>Came counts how often the phone came or said goodbye: a new page in the phone needs new connections.</summary>
-    private sealed class PhoneCamera { public bool Live; public int Width, Height, Came; }
+    private sealed class PhoneCamera { public bool Live, Left; public int Width, Height, Came; }
 
     private readonly Dictionary<string, PhoneCamera> _phoneCameras = [];
     /// <summary>One line for each page that shows a phone: its number, the camera, and the page.</summary>
@@ -79,7 +80,8 @@ internal sealed partial class Show
     {
         if (_set.Cameras.RemoveAll(c => c.Id == id) == 0) return;
         _cameraFaults.Remove(id);
-        if (IsPhone(id)) { TellPhone(id, new { t = "end" }); _phoneCameras.Remove(id); }
+        // one that has left by itself needs no goodbye: it would hear it at its next visit
+        if (IsPhone(id) && _phoneCameras.Remove(id, out var phone) && !phone.Left) TellPhone(id, new { t = "end" });
         Touch();
         SendCameras();
     }
@@ -109,7 +111,18 @@ internal sealed partial class Show
         });
     }
 
-    private void TellPhone(string camera, object data) => Cameras.Say(camera[4..], data);
+    private long _told;
+
+    /// <summary>
+    /// A word to a phone, numbered by the clock: the phone hears once what reaches it twice, and a goodbye that is still
+    /// waiting from its last visit does not end the next one.
+    /// </summary>
+    private void TellPhone(string camera, object data)
+    {
+        var m = JsonSerializer.SerializeToNode(data, Json.Options)!.AsObject();
+        m["n"] = _told = Math.Max(_told + 1, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+        Cameras.Say(camera[4..], m.ToJsonString(Json.Options));
+    }
 
     /// <summary>A phone said something; called from the web server's threads.</summary>
     internal void PhoneCameraSaid(string mark, Args a) => Post(() =>
@@ -132,6 +145,7 @@ internal sealed partial class Show
                 break;
             case "bye":
                 phone.Live = false;
+                phone.Left = true;
                 phone.Came++;
                 SendCameras();
                 break;
@@ -151,6 +165,7 @@ internal sealed partial class Show
         }
         else if (name.Length > 0) c.Name = name;
         phone.Live = true;
+        phone.Left = false;
         phone.Came++;
         _camerasAt = Now + 2000;
         TellPhone(id, new { t = "air", on = c.On });

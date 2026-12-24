@@ -19,7 +19,7 @@
 | ![ของขวัญ](docs/img/gifts.jpg) | ![คะแนน](docs/img/score.jpg) |
 | **ส่งของขวัญ** พวงมาลัย ช้าง เรือหางยาว พลุ จากเครื่องหรือสแกน QR ด้วยมือถือ | **ให้คะแนนจากเสียงจริง** ตรงคีย์ ตรงจังหวะ ลากเสียง และลูกคอ พร้อมอันดับประจำวัน |
 | ![ห้องเสียง](docs/img/sound.jpg) | ![ค้นหาและคิวเพลง](docs/img/home.jpg) |
-| **ห้องเสียง** เอคโค่ เสียงก้อง กันไมค์หอน มิกเซอร์ จูนเสียง และเลือก SoundFont ของตัวเอง | **ค้นหาเร็ว** ด้วยชื่อเพลง ศิลปิน เนื้อร้อง หรือรหัส ทดสอบกับคลังกว่า 100,000 เพลง |
+| **ห้องเสียง** มีชุดเสียงดนตรีของ XMAN Studio มาให้ พร้อมเอคโค่ เสียงก้อง กันไมค์หอน มิกเซอร์ จูนเสียง และใช้ SoundFont ของตัวเองได้ | **ค้นหาเร็ว** ด้วยชื่อเพลง ศิลปิน เนื้อร้อง หรือรหัส ทดสอบกับคลังกว่า 100,000 เพลง |
 | ![กล้องขึ้นจอ](docs/img/camera.jpg) | ![เลือกว่าแต่ละจอแสดงอะไร](docs/img/screens.jpg) |
 | **กล้องขึ้นจอ** ใช้มือถือหรือกล้อง USB ตัดฉากหลังแล้ววางนักร้องลงบนเวทีได้ | **หลายจอ** ทีวี โปรเจกเตอร์ และป้ายแนวตั้งแสดงคนละอย่างได้ สั่งจากเครื่องเดียว |
 
@@ -83,9 +83,11 @@
 
 ```powershell
 dotnet build src/KaraokeX.App -c Release
-# ตัวติดตั้งและ zip (ต้องมี Inno Setup 6)
+# ตัวติดตั้งและ zip (ต้องมี Inno Setup 6 และชุดเสียง XMAN Karaoke GM)
 powershell -ExecutionPolicy Bypass -File tools/release.ps1 -Build 20261223.1
 ```
+
+ชุดเสียง XMAN Karaoke GM ใหญ่เกินที่ GitHub รับได้ จึงไม่อยู่ใน repo นี้ โปรแกรมที่ build จากโค้ดอย่างเดียวเล่นด้วย GeneralUser GS ส่วนตัวติดตั้งและ zip ในหน้า Releases มีให้ทั้งสองชุด
 
 | โฟลเดอร์ | หน้าที่ |
 |---|---|
@@ -95,10 +97,10 @@ powershell -ExecutionPolicy Bypass -File tools/release.ps1 -Build 20261223.1
 
 ## English
 
-KaraokeX is a free karaoke player for Windows 10/11 (64-bit). It plays the karaoke files you already have (EMK, NCN, KAR/MIDI, zip), with a built-in SoundFont synthesizer, clear Thai lyrics, a 3D band that plays the real notes, guitar chords and tabs, microphone effects, pitch-based scoring, and gifts and song requests from phones. Phones and USB cameras can put the singer on the stage with the background cut out, blurred or replaced, and every connected screen can show something different. **No songs are included**; use files you have the right to use. A free licence (share + XMAN account) adds streamed Metal-X video karaoke and one-click updates. The interface is in Thai. Free to use and share, not to be sold or rebranded: see [LICENSE.txt](LICENSE.txt).
+KaraokeX is a free karaoke player for Windows 10/11 (64-bit). It plays the karaoke files you already have (EMK, NCN, KAR/MIDI, zip), with a built-in synthesizer and its own General MIDI SoundFont, clear Thai lyrics, a 3D band that plays the real notes, guitar chords and tabs, microphone effects, pitch-based scoring, and gifts and song requests from phones. Phones and USB cameras can put the singer on the stage with the background cut out, blurred or replaced, and every connected screen can show something different. **No songs are included**; use files you have the right to use. A free licence (share + XMAN account) adds streamed Metal-X video karaoke and one-click updates. The interface is in Thai. Free to use and share, not to be sold or rebranded: see [LICENSE.txt](LICENSE.txt).
 
 ## สัญญาอนุญาตและเครดิต
 
-ใช้ฟรี แจกต่อได้ ห้ามขายหรือเปลี่ยนชื่อเป็นของตนเอง ดู [LICENSE.txt](LICENSE.txt) ส่วนประกอบของผู้อื่นดู [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) เสียงดนตรีที่ให้มาคือ GeneralUser GS โดย S. Christian Collins
+ใช้ฟรี แจกต่อได้ ห้ามขายหรือเปลี่ยนชื่อเป็นของตนเอง ดู [LICENSE.txt](LICENSE.txt) ส่วนประกอบของผู้อื่นดู [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) เสียงดนตรีที่ให้มามีสองชุด คือ XMAN Karaoke GM ของ XMAN Studio ซึ่งทำจากเสียงที่ Alexander Holm, Bengt Nilsson, Greg Sullivan, Jeff Learman, MTG, Wilkinson Audio, Lars Muldjord / DrumGizmo.org (CC BY) และผู้แบ่งปันแบบ CC0 เปิดให้ใช้ กับ GeneralUser GS โดย S. Christian Collins
 
 ชื่อรูปแบบไฟล์และเครื่องหมายการค้าเป็นของเจ้าของแต่ละราย KaraokeX ไม่มีความเกี่ยวข้องกับผู้ผลิตโปรแกรมคาราโอเกะรายอื่น

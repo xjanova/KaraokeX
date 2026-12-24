@@ -8,7 +8,7 @@ public static class Loudness
     /// <summary>The level every song is brought to.</summary>
     public const double TargetDb = -19.5;
 
-    /// <returns>The gain that brings the song to the common level, between -7 and +9 dB.</returns>
+    /// <returns>The gain that brings the song to the common level, between -7 and +18 dB: our own font is soft, so that no short peak is cut.</returns>
     public static float GainFor(PreparedSong song, SoundBank bank, int rate = 48000, CancellationToken stop = default)
     {
         var from = song.FirstVocal;
@@ -18,7 +18,7 @@ public static class Loudness
         Parallel.For(0, places.Length, i => levels[i] = Power(song, bank, rate, places[i], stop));
         var power = levels.Max();
         if (power <= 1e-8 || stop.IsCancellationRequested) return 1;
-        return SynthMathGain(Math.Clamp(TargetDb - 10 * Math.Log10(power), -7, 9));
+        return SynthMathGain(Math.Clamp(TargetDb - 10 * Math.Log10(power), -7, 18));
     }
 
     private static float SynthMathGain(double db) => (float)Math.Pow(10, db / 20);
