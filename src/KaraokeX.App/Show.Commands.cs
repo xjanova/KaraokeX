@@ -122,6 +122,9 @@ internal sealed partial class Show
             return MicInfo();
         },
         ["mic.calibrate"] = (_, _) => Calibrate(),
+        ["mic.find"] = FindMic,
+        ["mic.use"] = (_, a) => UseMic(a.Text("id")),
+        ["mic.open"] = (_, a) => OpenMic(a.Text("id")),
 
         // sound
         ["sound"] = (_, _) => SoundInfo(),
@@ -259,7 +262,7 @@ internal sealed partial class Show
             _set.SpeakerDelay = Math.Clamp(a.Float("speakerDelay", _set.SpeakerDelay), 0, 1);
             _set.PhoneSongs = a.Bool("phoneSongs", _set.PhoneSongs);
             if (a.Has("speaker")) _set.Speaker = a.Text("speaker");
-            if (a.Has("micDevice")) _set.MicDevice = a.Text("micDevice");
+            if (a.Has("micDevice") && a.Text("micDevice") is var mic && mic != _set.MicDevice) { _set.MicDevice = mic; ForgetRoom(); }
             if (check != _set.CheckLibrary) StartScan();
             ApplySettings(); Touch(); SendState();
             return OptionInfo();
@@ -412,6 +415,7 @@ internal sealed partial class Show
     /// <summary>Listens to the room for two seconds and sets the level below which nothing counts as singing.</summary>
     private object? Calibrate()
     {
+        if (_micState == "silent") throw new UserError("ไมค์ยังไม่มีเสียงเข้ามาเลย หาไมค์ที่ใช้ได้ก่อน แล้วค่อยตั้งระดับนะคะ");
         if (_micState != "on") throw new UserError("เปิดไมค์ก่อน แล้วลองใหม่อีกครั้งนะคะ");
         var list = new List<float>();
         _calibrate = list;
@@ -420,7 +424,7 @@ internal sealed partial class Show
             _calibrate = null;
             float[] all;
             lock (list) all = [.. list.Order()];
-            if (all.Length < 50) throw new UserError("ไมค์ไม่ส่งเสียงเข้ามา ตรวจสายหรือปุ่มเปิดไมค์");
+            if (all.Length < 50 || all[^1] < -95) throw new UserError("ไมค์ไม่ส่งเสียงเข้ามา ตรวจสายหรือปุ่มเปิดไมค์");
             _set.MicFloor = Math.Clamp(all[(int)(all.Length * 0.95)] + 7, -65, -24);
             _set.Mic = _set.Mic with { GateDb = Math.Clamp(_set.MicFloor + 2, -60, -22) };
             ApplySettings(); Touch();

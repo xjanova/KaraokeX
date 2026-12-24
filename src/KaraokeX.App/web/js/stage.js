@@ -5,6 +5,7 @@ import { Lane } from './lane.js'
 import { Strip } from './strip.js'
 import * as fx from './fx.js'
 import * as video from './video.js'
+import * as mic from './mic.js'
 
 const star = '<svg viewBox="0 0 100 100"><path d="M50 4 61.800 36.800 96.500 38 69 59.400 78.600 92.800 50 73.200 21.400 92.800 31 59.400 3.500 38 38.200 36.800Z"/></svg>'
 export function stars(n) {
@@ -100,10 +101,10 @@ export function state() {
   pauseMark.hidden = !paused || video.showing()
   if (s.playing) root.dataset.began = '1'
   if (s.phase === 'loading') root.dataset.began = '0'
-  if (singing && s.mic.state !== 'on') hint(s.mic.state === 'off' ? 'ปิดไมค์อยู่ กดปุ่มไมค์เพื่อร้องและรับคะแนน' : s.mic.state === 'denied' ? 'Windows ไม่อนุญาตให้ใช้ไมค์' : s.mic.state === 'busy' ? 'โปรแกรมอื่นใช้ไมค์อยู่' : 'ไม่พบไมค์ เสียบไมค์แล้วจะใช้ได้ทันที')
+  if (singing && s.mic.state !== 'on') hint(mic.trouble(s.mic))
   else if (silentFor < 8) micHint.hidden = true
 }
-function hint(text) { fill(micHint, h('span.row', icon('micoff'), text)); micHint.hidden = false }
+function hint(text) { fill(micHint, h('span.row', icon('micoff'), text, main && mic.broken() && h('button.btn', { type: 'button', onclick: mic.find }, 'หาไมค์'))); micHint.hidden = false }
 
 on('score', m => {
   wantScore = m.total

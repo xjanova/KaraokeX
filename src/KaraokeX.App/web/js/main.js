@@ -16,6 +16,7 @@ import * as library from './library.js'
 import * as about from './about.js'
 import { newsBox, news as showNews } from './xman.js'
 import * as video from './video.js'
+import * as mic from './mic.js'
 
 const root = document.getElementById('app')
 addEventListener('error', e => report('error', e.error ?? e.message))
@@ -197,7 +198,7 @@ async function start() {
   phase = ''
   view()
   showNews()
-  if (main) { songs.find(); about.remind() }
+  if (main) { songs.find(); about.remind(); mic.check() }
   resize()
   window.kx = { S, clock, stage, sheet, settings, tell, ask, fx }
 }

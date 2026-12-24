@@ -23,7 +23,7 @@ export function ask(cmd, args) {
   return new Promise((resolve, reject) => {
     const id = nextId++
     waiting.set(id, { resolve, reject })
-    const m = { id, cmd, ...args }
+    const m = { no: id, cmd, ...args } // not "id": that is what many commands call their song, preset or microphone
     if (view) view.postMessage(m)
     else if (socket?.readyState === 1) socket.send(JSON.stringify(m))
     else { waiting.delete(id); reject(new Error('ยังเชื่อมต่อกับโปรแกรมไม่ได้')) }

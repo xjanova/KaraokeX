@@ -334,3 +334,11 @@ kbd{font:inherit;font-weight:600;background:var(--chip);color:var(--chip-text);b
 .videobox iframe.touch{pointer-events:auto}
 .stage.video :is(.songcard,.scorebox,.words,.titlecard,.michint){display:none}
 @media (min-aspect-ratio:19/10){.newspic{max-height:19vh}.home .newsbody{-webkit-line-clamp:1}}
+.inputs{display:flex;flex-direction:column;gap:.5rem;margin:.6rem 0}
+.input{display:flex;align-items:center;gap:.8rem;padding:.6rem .8rem}
+.input .grow{min-width:0;display:grid;gap:.3rem}
+.input .gauge.live i{transition:transform .08s linear;background:linear-gradient(90deg,#33d17a 60%,#ffd43b 82%,#ff5a4f)}
+.input .using{display:flex;align-items:center;gap:.3rem;white-space:nowrap}
+.micstate{cursor:default}
+.micstate.bad{outline:.12rem solid #ff5a4f;border-radius:.7rem;padding:.3rem .7rem}
+.bar .btn.bad{outline:.14rem solid #ff5a4f;outline-offset:-.14rem}

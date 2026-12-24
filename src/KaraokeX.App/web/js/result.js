@@ -3,7 +3,7 @@ import { S, h, fill, icon, button, avatar, giftImage, count, time, on, tell, ask
 import { stars } from './stage.js'
 import * as clock from './clock.js'
 import * as fx from './fx.js'
-import * as sheet from './sheet.js'
+import { find } from './mic.js'
 
 export const root = h('div.result', { hidden: true })
 let shown = null, bars = [], number = null, want = 0, have = 0, wait = null, until = 0, seconds = 0, player = null, playedBar = null, playedTime = null
@@ -29,7 +29,7 @@ export function show(r) {
     kept.length ? h('div.got', kept.map(g => h('div', giftImage(g.id), h('span.num', `×${g.count}`)))) : null)
   const middle = r.sang ? h('div.middle', medal, h('div.ribbon', h('span', r.word)), h('div.what', h('b.clip', r.title), h('span.clip', [r.artist, r.singer && `ร้องโดย ${r.singer}`].filter(Boolean).join(' · ')))) :
     r.video ? h('div.middle', h('section.panel.crest.quiet', icon('star'), h('h2', 'ร้องจบแล้ว'), h('p', r.title), h('p.muted', 'คาราโอเกะแบบวีดีโอไม่มีโน้ตในไฟล์ จึงไม่มีคะแนน'))) :
-    h('div.middle', h('section.panel.crest.quiet', icon('micoff'), h('h2', 'จบเพลงแล้ว'), h('p', 'ไม่ได้ยินเสียงร้องจากไมค์ เพลงนี้เลยไม่มีคะแนน'), main && button('ตรวจไมค์', 'mic', () => sheet.open('sound'))))
+    h('div.middle', h('section.panel.crest.quiet', icon('micoff'), h('h2', 'จบเพลงแล้ว'), h('p', 'ไม่ได้ยินเสียงร้องจากไมค์ เพลงนี้เลยไม่มีคะแนน'), main && button('ตรวจไมค์', 'mic', find)))
   const again = button('ร้องอีกครั้ง', 'repeat', () => tell('again'), 'big'), listen = r.recording && button('ฟังเสียงที่ร้อง', 'phones', () => tell('listen'), 'big')
   seconds = r.seconds
   until = seconds ? performance.now() + seconds * 1000 : 0
