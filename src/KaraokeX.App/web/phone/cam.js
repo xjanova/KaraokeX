@@ -35,6 +35,8 @@ let stream = null, facing = kept.get('kx-cam-side') === 'environment' ? 'environ
 // air: on stage. known: the program has answered. far: phone and screen know each other, but no picture gets through
 let air = false, known = false, far = false, over = '', lost = 0, view = null
 const peers = new Map()
+/** The picture arrives at one of the screens. */
+const joined = () => [...peers.values()].some(p => p.connectionState === 'connected')
 
 // ---------------------------------------------------------------- the camera
 
@@ -142,7 +144,7 @@ async function talk() {
   if (talking) return
   talking = true
   while (!over) {
-    if (missed()) { heardAt = out.length = 0; hello() } // begin again; what was still to say is out of date
+    if (missed()) { heardAt = out.length = 0; hello(true) } // begin again; what was still to say is out of date
     const now = out.splice(0, 20), ask = asking = new AbortController()
     let slow = false
     const late = setTimeout(() => { slow = true; ask.abort() }, 25_000) // the program answers within 15 seconds
@@ -150,9 +152,10 @@ async function talk() {
       waiting = !now.length
       const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ room, me, after, send: now }), signal: ask.signal })
       waiting = false
-      if (r.status === 404) { end('QR นี้หมดอายุแล้ว สแกนใหม่จากจอคาราโอเกะนะคะ'); break }
       if (!r.ok) {
         const e = await r.json().catch(() => ({}))
+        // the site says in words that a room is gone; without them it is only being renewed
+        if (r.status === 404 && (!room || e.error_code)) { end('QR นี้หมดอายุแล้ว สแกนใหม่จากจอคาราโอเกะนะคะ'); break }
         if (r.status === 400 && e.error) { end(e.error); break }
         if (r.status === 413 || r.status === 422) now.length = 0 // it would be refused every time
         throw new Error(String(r.status))
@@ -188,7 +191,7 @@ async function hear(text) {
   } catch (e) { console.error(e) }
 }
 async function heard(m) {
-  if (m.t === 'who') hello()
+  if (m.t === 'who') hello(true)
   else if (m.t === 'want') send(m.peer).catch(e => console.error(e)) // several screens at once need not wait for each other
   else if (m.t === 'answer') await answered(m.peer, m.sdp)
   else if (m.t === 'drop') drop(m.peer)
@@ -196,13 +199,14 @@ async function heard(m) {
   else if (m.t === 'full') end('ตอนนี้มีกล้องต่ออยู่เต็มแล้ว ให้เจ้าของเครื่องเอากล้องที่ไม่ใช้ออกก่อน')
   else if (m.t === 'end') end('เจ้าของเครื่องปิดกล้องนี้แล้ว ขอบคุณค่ะ')
 }
-function hello() { told = ''; say({ t: 'hello', name }); size() }
+/** back: nobody pressed anything, the phone only speaks up again. still: its picture went on all the time, so nothing has to begin anew. */
+function hello(back) { told = ''; say({ t: 'hello', name, back, still: back && joined() || undefined }); size() }
 function size() {
   const s = stream?.getVideoTracks()[0]?.getSettings(), now = s?.width ? `${s.width} ${s.height}` : ''
   if (now && now !== told) { told = now; say({ t: 'size', w: s.width, h: s.height }) }
 }
 addEventListener('pagehide', () => { if (stream && !over) leave() })
-addEventListener('pageshow', e => { if (e.persisted && stream && !over) { hello(); talk() } })
+addEventListener('pageshow', e => { if (e.persisted && stream && !over) { hello(true); talk() } })
 
 // ---------------------------------------------------------------- what the phone shows
 
@@ -251,9 +255,10 @@ function live() {
 
 function paint() {
   if (!view) return
-  const joined = [...peers.values()].some(p => p.connectionState === 'connected')
-  const [cls, text] = lost > 1 ? ['off', 'หลุดจากเครื่องคาราโอเกะ กำลังต่อใหม่…'] : air && joined ? ['air', 'กำลังขึ้นจอ']
-    : far && !joined ? ['off', 'ภาพยังไปไม่ถึงจอ ใช้ Wi‑Fi เดียวกับเครื่องคาราโอเกะ และกดอนุญาตถ้ามือถือถาม']
+  // without the internet the site is out of reach, but a picture that is on stage goes on
+  const on = joined()
+  const [cls, text] = air && on ? ['air', 'กำลังขึ้นจอ'] : lost > 1 ? ['off', 'หลุดจากเครื่องคาราโอเกะ กำลังต่อใหม่…']
+    : far && !on ? ['off', 'ภาพยังไปไม่ถึงจอ ใช้ Wi‑Fi เดียวกับเครื่องคาราโอเกะ และกดอนุญาตถ้ามือถือถาม']
     : air ? ['ok', 'ต่อแล้ว ภาพจะขึ้นเมื่อจอเปิดรับกล้อง'] : known ? ['ok', 'ต่อแล้ว รอเจ้าของเครื่องกดขึ้นจอ'] : ['', 'กำลังต่อกับเครื่องคาราโอเกะ…']
   view.pill.className = 'pill ' + cls
   view.pill.lastChild.textContent = text

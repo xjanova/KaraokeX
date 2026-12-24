@@ -109,6 +109,8 @@ function eager(sdp) {
 }
 
 class Phone extends Feed {
+  /** Since when a phone that is here has been asked for its picture in vain; 0 while the picture comes. */
+  since = 0
   constructor(id) { super(id); this.join() }
   leave() {
     clearTimeout(this.timer)
@@ -121,10 +123,12 @@ class Phone extends Feed {
     this.leave()
     const cam = cameraOf(this.id)
     this.came = cam?.came
-    if (this.stopped || !cam?.live) return // comes back by itself, see below
+    if (this.stopped || !cam?.live) { this.since = 0; return } // comes back by itself, see below
+    this.since ||= performance.now()
     this.peer = crypto.randomUUID()
     ask('cam.link', { cam: this.id, peer: this.peer, want: true }).catch(() => {})
-    this.timer = setTimeout(() => this.join(), 9000)
+    // a phone that came through the site hears this only when it asks there again, up to four seconds later
+    this.timer = setTimeout(() => this.join(), cam.web ? 20_000 : 9000)
   }
   async heard(m) {
     if (m.peer !== this.peer) return
@@ -134,7 +138,8 @@ class Phone extends Feed {
     pc.onconnectionstatechange = () => {
       clearTimeout(this.timer)
       if (pc.connectionState === 'failed') this.join()
-      else if (pc.connectionState !== 'connected') this.timer = setTimeout(() => this.join(), 6000)
+      else if (pc.connectionState === 'connected') this.since = 0
+      else this.timer = setTimeout(() => this.join(), pc.connectionState === 'connecting' && cameraOf(this.id)?.web ? 13_000 : 6000)
     }
     await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp })
     await pc.setLocalDescription(await pc.createAnswer())
@@ -146,5 +151,7 @@ class Phone extends Feed {
   stop() { this.leave() }
 }
 on('cam.link', m => feeds.get(m.cam)?.heard?.(m).catch(e => { console.error(e); feeds.get(m.cam)?.join() }))
+/** Milliseconds for which a phone has been here without its picture getting through: it is in another network, most likely. */
+export const waiting = id => { const t = feeds.get(id)?.since; return t ? performance.now() - t : 0 }
 /** Called after S.cams has changed. */
 export function changed() { for (const [id, f] of feeds) { const cam = cameraOf(id); if (cam) f.look(cam) } }
