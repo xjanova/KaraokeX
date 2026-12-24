@@ -16,9 +16,12 @@ New-Item -ItemType Directory -Force $release | Out-Null
 
 dotnet publish (Join-Path $root 'src\KaraokeX.App\KaraokeX.App.csproj') -c Release -r win-x64 --self-contained true -p:BuildStamp=$Build -p:DebugType=none -o $app --nologo -v q
 if ($LASTEXITCODE) { throw 'publish failed' }
-foreach ($f in 'KaraokeX.exe', 'web\index.html', 'sounds\GeneralUser-GS.sf2', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt') { if (-not (Test-Path (Join-Path $app $f))) { throw "missing $f" } }
+# our own SoundFont is not in git (see KaraokeX.App.csproj); it may only go out with its credits
+foreach ($f in 'KaraokeX.exe', 'web\index.html', 'sounds\XMAN-Karaoke-GM.sf2', 'sounds\XMAN-Karaoke-GM-ATTRIBUTION.txt', 'sounds\GeneralUser-GS.sf2', 'LICENSE.txt', 'THIRD-PARTY-NOTICES.txt') { if (-not (Test-Path (Join-Path $app $f))) { throw "missing $f" } }
+# the one that was approved on 2026-12-24; a changed font needs a new approval and a new checksum here
+if ((Get-FileHash (Join-Path $app 'sounds\XMAN-Karaoke-GM.sf2') -Algorithm SHA256).Hash -ne 'aefa8cc63fbd2a8ac1e8e99600bdc07be5d4d6f7ae4ccc01dfe1c509e4472595') { throw 'this is not the approved XMAN Karaoke SoundFont' }
 # only the program is published, never songs
-$bad = Get-ChildItem $app -Recurse -File | Where-Object { $_.Extension -in '.emk', '.mid', '.kar', '.lyr', '.cur', '.dbf' -or ($_.Extension -eq '.sf2' -and $_.Name -ne 'GeneralUser-GS.sf2') }
+$bad = Get-ChildItem $app -Recurse -File | Where-Object { $_.Extension -in '.emk', '.mid', '.kar', '.lyr', '.cur', '.dbf' -or ($_.Extension -eq '.sf2' -and $_.Name -notin 'XMAN-Karaoke-GM.sf2', 'GeneralUser-GS.sf2') }
 if ($bad) { throw "these files must not be published: $($bad.Name -join ', ')" }
 
 # Windows PowerShell would write folder names with backslashes, which other unzip programs dislike

@@ -94,6 +94,7 @@ internal sealed partial class Show : IDisposable
         _site = new Site(options.Site);
         foreach (var f in _set.Folders) SoundSetup.FindFonts(_set.Sound, f);
         SoundSetup.AddOwn(_set.Sound);
+        if (!_set.OwnFont && SoundSetup.OfferOwn(_set.Sound)) { _set.OwnFont = true; Touch(); }
         foreach (var p in _set.Profiles) SoundSetup.AddOwn(p.Sound);
         _bank = _fonts.Build(_set.Sound);
 
