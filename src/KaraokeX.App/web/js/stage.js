@@ -173,7 +173,7 @@ export function beside(e) {
   setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 500) }, 9000)
 }
 on('gift', m => {
-  beside(h('div.feedcard.panel', { class: m.gold ? 'gold' : '' }, giftImage(m.gift), h('div.grow', h('div.who.row', face(m.person, m.from, m.avatar), h('span.clip', m.from)), h('div.what', `ส่ง${m.name}`, m.count > 1 && h('b.many', ` ×${m.count}`), !m.stage && m.receiver && ` ให้ ${m.receiver}`))))
+  beside(h('div.feedcard.panel', { class: m.gold ? 'gold' : '' }, giftImage(m.gift), face(m.person, m.from, m.avatar), h('div.grow', h('div.who', h('span.clip', m.from)), h('div.what', `ส่ง${m.name}`, m.count > 1 && h('b.many', ` ×${m.count}`), !m.stage && m.receiver && ` ให้ ${m.receiver}`))))
   if (ui('gifts') && !video.showing()) fx.gift(m.gift, m.count) // a film moves aside for the card instead
 })
 

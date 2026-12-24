@@ -5,8 +5,8 @@ import * as fx from './fx.js'
 
 /** The picture of a trophy; a better grade shines more. */
 export const cup = (t, cls = '') => h('img.cup', { class: cls, src: `img/trophies/${t.grade}.webp`, alt: '' })
-/** Trophies in a row, with how many more there are. */
-export const cups = (list, most) => [list.slice(0, most).map(t => h('div.won.card', cup(t), h('div', h('b', t.name), h('small.muted', t.text)))), list.length > most && h('span.muted', `และอีก ${list.length - most} ถ้วย`)]
+/** Trophies in a row, the hardest first, with how many more there are. */
+export const cups = (list, most) => [[...list].sort((a, b) => b.grade - a.grade).slice(0, most).map(t => h('div.won.card', cup(t), h('div', h('b', t.name), h('small.muted', t.text)))), list.length > most && h('span.muted', `และอีก ${list.length - most} ถ้วย`)]
 
 export const root = h('div.cheer', { hidden: true })
 const waiting = []

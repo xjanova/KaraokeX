@@ -158,7 +158,7 @@ internal sealed partial class Show
         p.Add("songs");
         p.Add("tonight");
         p.Most("mostNight", p.Count("tonight"));
-        p.Most("longest", (long)seconds);
+        p.Most("longest", (long)seconds / 60);
         p.Codes.Add(s.Code);
         if (s.Artist is { Length: > 0 }) p.Artists.Add(s.Artist);
         foreach (var n in (int[])[3, 4, 5]) if (s.Stars >= n) p.Add("stars" + n);
