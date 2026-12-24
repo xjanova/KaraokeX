@@ -108,8 +108,9 @@ export function page() {
     rules(),
     h('div.wraprow', button(l.registered ? 'เปลี่ยนบัญชีหรือคีย์' : 'รับไลเซนส์ฟรี', 'gift', register, l.registered ? '' : 'main')),
     h('p.muted', 'ตอนตรวจไลเซนส์และเปิดเพลงจาก XMAN โปรแกรมส่งคีย์ รหัสเครื่องที่แปลงแล้ว (อ่านกลับไม่ได้) และเลขเวอร์ชันไปที่เว็บ XMAN Studio ไม่ส่งรายชื่อเพลงในเครื่องหรือเสียงร้อง วีดีโอบางเพลงเล่นผ่าน YouTube ซึ่งเป็นไปตามนโยบายของ YouTube'),
+    h('p.muted', 'ภาพจากกล้องอยู่ในบ้านเท่านั้น กล้อง USB เปิดในเครื่องนี้ มือถือส่งภาพตรงมาที่จอผ่าน Wi‑Fi เดียวกัน การตัดฉากหลังทำในเครื่องนี้ โปรแกรมไม่บันทึกภาพและไม่ส่งออกอินเทอร์เน็ต'),
     h('h3', 'ขอบคุณ'),
-    h('p.muted', 'เสียงดนตรีที่ให้มา: GeneralUser GS โดย S. Christian Collins · วงดนตรี 3 มิติ: three.js · แบบอักษรจาก Google Fonts (SIL OFL) · เสียงเข้าออก: NAudio · รายละเอียดอยู่ในไฟล์ THIRD-PARTY-NOTICES.txt ข้างโปรแกรม'),
+    h('p.muted', 'เสียงดนตรีที่ให้มา: GeneralUser GS โดย S. Christian Collins · วงดนตรี 3 มิติ: three.js · ตัดฉากหลังกล้อง: Google MediaPipe · แบบอักษรจาก Google Fonts (SIL OFL) · เสียงเข้าออก: NAudio · รายละเอียดอยู่ในไฟล์ THIRD-PARTY-NOTICES.txt ข้างโปรแกรม'),
     h('p.muted', site),
   ]
 }

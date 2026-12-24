@@ -280,12 +280,25 @@ internal sealed partial class Show
         ["library.refresh"] = (_, _) => { OpenLibrary(); return null; },
         ["library.show"] = (_, _) => { Directory.CreateDirectory(Options.Songs); Shell?.OpenFolder(Options.Songs); return null; },
         ["library.stop"] = (_, _) => { _import?.Cancel(); return null; },
-        ["background.pick"] = (_, _) => PickBackground(),
+        ["background.pick"] = (_, _) => PickPicture("เลือกรูปพื้นหลัง", "background"),
         ["phone"] = (_, a) => TogglePhone(a),
         ["fullscreen"] = (_, a) => { Shell?.Fullscreen(a.Has("on") ? a.Bool("on", false) : null); SendState(); return null; },
-        ["screens"] = (_, _) => Shell?.Screens() ?? [],
-        ["stage.open"] = (_, a) => { var n = a.Int("screen", 1); if (Shell?.OpenStage(n) != true) throw new UserError("เปิดจอที่สองไม่ได้ ตรวจว่าต่อจอไว้แล้ว"); _set.Stage = n; Touch(); return null; },
-        ["stage.close"] = (_, _) => { Shell?.CloseStage(); _set.Stage = -1; Touch(); return null; },
+
+        // the other screens and the cameras
+        ["screens"] = (_, _) => ScreenList(),
+        ["screen.on"] = (_, a) => { SwitchScreen(a.Text("screen", 40), a.Bool("on", true)); return null; },
+        ["screen.show"] = (_, a) => { ChangeScreen(a); return null; },
+        ["screen.names"] = (_, _) => { Shell?.NameScreens(); return null; },
+        ["screen.picture"] = (_, a) => PickPicture("เลือกรูปหรือป้ายที่จะขึ้นจอ", "sign"),
+        ["cam.add"] = (_, a) => AddCamera(a),
+        ["cam.set"] = (_, a) => { ChangeCamera(a); return null; },
+        ["cam.remove"] = (_, a) => { RemoveCamera(a.Text("cam", 40)); return null; },
+        ["cam.fault"] = (_, a) => { CameraFault(a.Text("cam", 40), a.Text("text", 200)); return null; },
+        ["cam.pair"] = (_, a) => PairCameras(a),
+        ["cam.link"] = (c, a) => { CameraLink(c, a); return null; },
+        ["cam.picture"] = (_, _) => PickPicture("เลือกรูปฉากหลัง", "behind"),
+        ["cam.privacy"] = (_, _) => { Shell?.OpenCameraPrivacy(); return null; },
+
         // test port only: is memory still held after a full collection, or just not collected yet?
         ["memory"] = (_, _) => Options.DevPort > 0 ? new { before = GC.GetTotalMemory(false) >> 20, after = GC.GetTotalMemory(true) >> 20, committed = GC.GetGCMemoryInfo().TotalCommittedBytes >> 20, gen2 = GC.CollectionCount(2) } : null,
         // the free key and new versions
@@ -310,6 +323,7 @@ internal sealed partial class Show
         gifts = Gifts.Select(g => new { id = g.Id, name = g.Name, price = g.Price }),
         presets = MicSettings.Presets.Select(p => new { id = p.Id, name = p.Name }),
         programs = SoundNames.Programs, drums = SoundNames.Drums, families = new { melodic = Families.MelodicNames, drum = Families.DrumNames }, devices = DeviceLists(), phone = Phone.Info(),
+        screens = ScreenList(), cams = CameraInfo(), givers = Givers(),
     };
 
     private object OptionInfo() => new
@@ -516,18 +530,20 @@ internal sealed partial class Show
 
     // ---------------------------------------------------------------- program
 
-    private object? PickBackground() => Task.Run<object?>(async () =>
+    /// <summary>Copies a picture into the user's folder, where the pages may read it. One is kept for each use, except signs: every screen may have its own.</summary>
+    private object? PickPicture(string title, string use) => Task.Run<object?>(async () =>
     {
-        if (Shell is null || await Shell.PickFile("เลือกรูปพื้นหลัง", "รูปภาพ (*.jpg;*.png;*.webp)|*.jpg;*.jpeg;*.png;*.webp") is not { } path) return null;
+        if (Shell is null || await Shell.PickFile(title, "รูปภาพ (*.jpg;*.png;*.webp)|*.jpg;*.jpeg;*.png;*.webp") is not { } path) return null;
         try
         {
             if (new FileInfo(path).Length > 40 << 20) throw new UserError("รูปใหญ่เกิน 40 MB เลือกรูปที่เล็กกว่านี้นะคะ");
-            foreach (var old in Directory.EnumerateFiles(UserFolder, "background-*")) File.Delete(old);
-            var name = $"background-{DateTime.Now.Ticks:x}{Path.GetExtension(path).ToLowerInvariant()}";
+            var used = await OnShow(() => _set.Screens.Select(s => s.Ui).Concat(_set.Cameras.Select(c => c.Look)).Append(_set.Ui).Select(j => j.ToJsonString()).ToList());
+            foreach (var old in Directory.EnumerateFiles(UserFolder, use + "-*")) if (use == "background" || !used.Exists(j => j.Contains(Path.GetFileName(old)))) File.Delete(old);
+            var name = $"{use}-{DateTime.Now.Ticks:x}{Path.GetExtension(path).ToLowerInvariant()}";
             File.Copy(path, Path.Combine(UserFolder, name));
             return new { name };
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("background", e); throw new UserError("คัดลอกรูปนี้ไม่ได้ ลองเลือกรูปอื่น"); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Error("picture", e); throw new UserError("คัดลอกรูปนี้ไม่ได้ ลองเลือกรูปอื่น"); }
     });
 
     private object? TogglePhone(Args a)

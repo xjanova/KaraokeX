@@ -24,9 +24,12 @@ internal interface IShell
     Task<string?> SaveFile(string title, string filter, string name);
     void Fullscreen(bool? on);
     bool IsFullscreen { get; }
-    List<object> Screens();
-    bool OpenStage(int screen);
-    void CloseStage();
+    List<MonitorInfo> Screens();
+    string OwnScreen();
+    void OpenStage(string id);
+    void CloseStage(string id);
+    void NameScreens();
+    void OpenCameraPrivacy();
     void KeepAwake(bool on);
     void OpenFolder(string path);
     void OpenPage(string url);
@@ -50,6 +53,7 @@ internal sealed partial class Show : IDisposable
     public AudioEngine Engine { get; }
     public IShell? Shell { get; set; }
     public PhoneServer Phone { get; }
+    public CameraServer Cameras { get; }
 
     private readonly SoundSetup _fonts = new();
     private readonly Devices _devices = new();
@@ -78,6 +82,7 @@ internal sealed partial class Show : IDisposable
         _set.Repair();
         _memory = Json.Load<Memory>(MemoryPath);
         _memory.Repair();
+        _set.Cameras.RemoveAll(c => IsPhone(c.Id)); // a phone has to scan the new code
         if (_set.PhoneToken.Length < 10) { _set.PhoneToken = PhoneServer.NewToken(); Touch(); }
 
         if (options.Library is { } only) _set.Folders = [only];
@@ -106,6 +111,7 @@ internal sealed partial class Show : IDisposable
             if (!speaker && _set.MicDevice.Length == 0) Engine.Mic.Reopen();
         });
         Phone = new PhoneServer(this);
+        Cameras = new CameraServer(this);
         LoadXman();
 
         foreach (var q in _memory.Queue) { q.Uid = ++_uid; _queue.Add(q); }
@@ -157,6 +163,7 @@ internal sealed partial class Show : IDisposable
         if (_meterClients.Count > 0 && now >= _metersAt) { _metersAt = now + 60; SendMeters(); }
         if (_devicesAt > 0 && now >= _devicesAt) { _devicesAt = 0; Send(new { type = "devices", devices = DeviceLists() }); }
         if (_nextAt > 0 && now >= _nextAt) { _nextAt = 0; PlayNext(); }
+        if (now >= _camerasAt) CheckCameras();
         if (_saveAt > 0 && now >= _saveAt) Save();
         if (now >= _siteAt) AskSite();
         if (now >= _xmanAt) AskXman(false);
@@ -177,7 +184,7 @@ internal sealed partial class Show : IDisposable
     // ---------------------------------------------------------------- clients
 
     public void Connect(IClient c) => Post(() => { if (!_clients.Contains(c)) _clients.Add(c); });
-    public void Disconnect(IClient c) => Post(() => { _clients.Remove(c); _meterClients.Remove(c); if (c == _finderClient) StopFinder(); });
+    public void Disconnect(IClient c) => Post(() => { _clients.Remove(c); _meterClients.Remove(c); if (c == _finderClient) StopFinder(); CameraScreenLeft(c); });
 
     private void Send(object message)
     {
@@ -369,6 +376,7 @@ internal sealed partial class Show : IDisposable
         _scan?.Dispose();
         _finder?.Dispose();
         Phone.Dispose();
+        Cameras.Dispose();
         _jobs.CompleteAdding();
         if (_thread.IsAlive) _thread.Join(2000);
         Engine.Recorder.Stop();

@@ -20,10 +20,28 @@
 | **ส่งของขวัญ** พวงมาลัย ช้าง เรือหางยาว พลุ จากเครื่องหรือสแกน QR ด้วยมือถือ | **ให้คะแนนจากเสียงจริง** ตรงคีย์ ตรงจังหวะ ลากเสียง และลูกคอ พร้อมอันดับประจำวัน |
 | ![ห้องเสียง](docs/img/sound.jpg) | ![ค้นหาและคิวเพลง](docs/img/home.jpg) |
 | **ห้องเสียง** เอคโค่ เสียงก้อง กันไมค์หอน มิกเซอร์ จูนเสียง และเลือก SoundFont ของตัวเอง | **ค้นหาเร็ว** ด้วยชื่อเพลง ศิลปิน เนื้อร้อง หรือรหัส ทดสอบกับคลังกว่า 100,000 เพลง |
+| ![กล้องขึ้นจอ](docs/img/camera.jpg) | ![เลือกว่าแต่ละจอแสดงอะไร](docs/img/screens.jpg) |
+| **กล้องขึ้นจอ** ใช้มือถือหรือกล้อง USB ตัดฉากหลังแล้ววางนักร้องลงบนเวทีได้ | **หลายจอ** ทีวี โปรเจกเตอร์ และป้ายแนวตั้งแสดงคนละอย่างได้ สั่งจากเครื่องเดียว |
 
-นอกจากนี้ยังปรับคีย์และจังหวะได้ อัดเสียงที่ร้องเก็บเป็น MP3/WAV เปิดเนื้อเพลงบนจอที่สอง และจองเพลงจากมือถือ (เครื่องกับมือถือต้องอยู่ Wi‑Fi เดียวกัน)
+นอกจากนี้ยังปรับคีย์และจังหวะได้ อัดเสียงที่ร้องเก็บเป็น MP3/WAV และจองเพลงจากมือถือ (เครื่องกับมือถือต้องอยู่ Wi‑Fi เดียวกัน)
 
 <p align="center"><img src="docs/img/phone.jpg" alt="หน้าส่งของขวัญและจองเพลงบนมือถือ" width="280"></p>
+
+## กล้องและหลายจอ
+
+กดปุ่ม **กล้อง · จอ** ที่แถบล่าง หรือปุ่ม `L`
+
+**ใช้มือถือเป็นกล้อง** ต่อได้พร้อมกัน 4 เครื่อง
+
+1. ให้มือถืออยู่ Wi‑Fi เดียวกับคอมพิวเตอร์ เปิดสวิตช์ **ใช้มือถือเป็นกล้อง** ในแท็บ **กล้อง** แล้วสแกน QR
+2. มือถือจะเตือนว่าการเชื่อมต่อไม่เป็นส่วนตัว เพราะหน้านี้มาจากคอมพิวเตอร์ของคุณเอง ไม่ได้มาจากอินเทอร์เน็ต Android กด **ขั้นสูง** แล้ว **ไปยัง…** ส่วน iPhone กด **แสดงรายละเอียด** แล้ว **เข้าชมเว็บไซต์นี้**
+3. กด **เปิดกล้อง** แล้วกดอนุญาต จากนั้นเปิดสวิตช์ **ขึ้นจอ** ของกล้องนั้นที่คอมพิวเตอร์
+
+**กล้อง USB หรือเว็บแคม** เสียบแล้วกด **หากล้อง** ใช้กล้องในโน้ตบุ๊กและกล่องแปลงสัญญาณ HDMI ได้ด้วย
+
+**ฉากหลังของนักร้อง** มี 6 แบบ: ภาพปกติ ขอบฟุ้ง ตัดคนวางบนเวที เบลอหลัง เปลี่ยนเป็นรูปอื่น และฉากเขียวหรือฟ้า ย้ายตำแหน่งกล้องได้ด้วยการลากในภาพตัวอย่าง
+
+**แต่ละจอแสดงอะไร** ต่อทีวีหรือจอเพิ่ม แล้วเลือก “ขยายจอ” ใน Windows จอนั้นจะขึ้นในรายการเอง เลือกให้แต่ละจอได้ 9 แบบ: คาราโอเกะ · นักร้องเต็มจอ · กล้องอย่างเดียว · เนื้อร้องตัวใหญ่ · วงดนตรี 3 มิติ · กำแพงของขวัญ · คิวและอันดับ · รูปหรือป้ายร้าน · จอดำ ธีม ขนาดเนื้อเพลง และส่วนต่าง ๆ บนจอก็ตั้งแยกกันได้
 
 ## เพลงจาก XMAN
 
@@ -57,7 +75,7 @@
 
 1 บัญชีใช้ได้ทีละ 1 เครื่อง ย้ายเครื่องได้
 
-**ความเป็นส่วนตัว:** เพลงและเสียงร้องอยู่ในเครื่องเท่านั้น โปรแกรมติดต่อเว็บ XMAN Studio ตอนตรวจเวอร์ชันใหม่และโหลดข่าว (ปิดได้ทั้งคู่) กับตอนใช้ไลเซนส์และเปิดเพลงจาก XMAN ซึ่งส่งคีย์ รหัสเครื่องที่แปลงแล้ว และเลขเวอร์ชัน วีดีโอบางเพลงเล่นผ่านตัวเล่นของ YouTube ซึ่งเป็นไปตามนโยบายของ YouTube
+**ความเป็นส่วนตัว:** เพลงและเสียงร้องอยู่ในเครื่องเท่านั้น ภาพจากกล้องอยู่ในบ้านเท่านั้น มือถือส่งภาพตรงมาที่คอมพิวเตอร์ผ่าน Wi‑Fi เดียวกัน การตัดฉากหลังทำในเครื่อง ไม่บันทึกภาพและไม่ส่งออกอินเทอร์เน็ต โปรแกรมติดต่อเว็บ XMAN Studio ตอนตรวจเวอร์ชันใหม่และโหลดข่าว (ปิดได้ทั้งคู่) กับตอนใช้ไลเซนส์และเปิดเพลงจาก XMAN ซึ่งส่งคีย์ รหัสเครื่องที่แปลงแล้ว และเลขเวอร์ชัน วีดีโอบางเพลงเล่นผ่านตัวเล่นของ YouTube ซึ่งเป็นไปตามนโยบายของ YouTube
 
 ## Build จากโค้ด
 
@@ -77,7 +95,7 @@ powershell -ExecutionPolicy Bypass -File tools/release.ps1 -Build 20261223.1
 
 ## English
 
-KaraokeX is a free karaoke player for Windows 10/11 (64-bit). It plays the karaoke files you already have (EMK, NCN, KAR/MIDI, zip), with a built-in SoundFont synthesizer, clear Thai lyrics, a 3D band that plays the real notes, guitar chords and tabs, microphone effects, pitch-based scoring, and gifts and song requests from phones. **No songs are included**; use files you have the right to use. A free licence (share + XMAN account) adds streamed Metal-X video karaoke and one-click updates. The interface is in Thai. Free to use and share, not to be sold or rebranded: see [LICENSE.txt](LICENSE.txt).
+KaraokeX is a free karaoke player for Windows 10/11 (64-bit). It plays the karaoke files you already have (EMK, NCN, KAR/MIDI, zip), with a built-in SoundFont synthesizer, clear Thai lyrics, a 3D band that plays the real notes, guitar chords and tabs, microphone effects, pitch-based scoring, and gifts and song requests from phones. Phones and USB cameras can put the singer on the stage with the background cut out, blurred or replaced, and every connected screen can show something different. **No songs are included**; use files you have the right to use. A free licence (share + XMAN account) adds streamed Metal-X video karaoke and one-click updates. The interface is in Thai. Free to use and share, not to be sold or rebranded: see [LICENSE.txt](LICENSE.txt).
 
 ## สัญญาอนุญาตและเครดิต
 

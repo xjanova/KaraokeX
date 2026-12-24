@@ -6,3 +6,5 @@
 *.iss eol=crlf
 *.jpg binary
 *.png binary
+*.gz binary
+*.tflite binary

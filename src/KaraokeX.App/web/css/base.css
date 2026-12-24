@@ -120,7 +120,7 @@ select option{background:var(--menu);color:var(--menu-text)}
 .feedcard .what{font-size:.88rem;color:var(--soft)}
 .feedcard .many{font-size:1.15rem;line-height:1;font-weight:700;color:var(--score)}
 @keyframes slidein{from{opacity:0;transform:translateX(6rem)}}
-.words{position:absolute;left:2cqw;right:2cqw;top:calc(var(--lane-top) + var(--lane-h) + var(--strip-gap) + var(--strip-h) + var(--words-gap));bottom:var(--words-bottom);display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:2.2cqh;pointer-events:none}
+.words{position:absolute;left:2cqw;right:2cqw;top:calc(var(--lane-top) + var(--lane-h) + var(--strip-gap) + var(--strip-h) + var(--words-gap));bottom:max(var(--words-bottom),var(--over,0px));display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:2.2cqh;pointer-events:none}
 .wordrow{height:calc(var(--ly)*1.72);display:flex;align-items:center;justify-content:center;position:relative}
 .wordrow:first-child{justify-content:flex-start;padding-left:4cqw}
 .wordrow:last-child{justify-content:flex-end;padding-right:4cqw}
@@ -151,6 +151,10 @@ select option{background:var(--menu);color:var(--menu-text)}
 .stage.paused .words{opacity:.55}
 .pausemark{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:9rem;height:9rem;border-radius:50%;display:grid;place-items:center;font-size:4rem;background:#0009;color:#fff;animation:pop .25s}
 .michint{position:absolute;left:1.5cqw;top:36.5cqh;font-size:.95rem;padding:.35rem .9rem;animation:fade .5s}
+/* without the lane it takes the lane's place; with chords the only room is on the lane, which rests while nobody is heard */
+.nolane .michint{top:12.3cqh}
+:is(.with-chords,.with-tab):not(.nolane) .michint{top:17.6cqh;left:2.4cqw}
+.michint:has(+.titlecard:not(:empty)){visibility:hidden}
 
 /* narrow or tall stages: a drawer is open, or the screen stands upright */
 @container stage (max-aspect-ratio:1.45){
@@ -170,6 +174,8 @@ select option{background:var(--menu);color:var(--menu-text)}
  .with-chords .feed,.with-tab .feed{top:39cqh}
  .words{top:46cqh;bottom:20cqh}
  .michint{top:23.5cqh}
+ .nolane .michint{top:8.4cqh}
+ :is(.with-chords,.with-tab):not(.nolane) .michint{top:10.2cqh}
 }
 @container stage (max-height:34rem){
  .lane,.strip,.michint{display:none}

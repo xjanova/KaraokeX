@@ -29,7 +29,7 @@ const badge = h('span.badge', { hidden: true })
 const songs = tool('search', 'เพลง · คิว', 'songs', 'ค้นหาเพลงและดูคิว (/)')
 songs.style.position = 'relative'
 songs.append(badge)
-const tools = { songs, gifts: tool('gift', 'ของขวัญ', 'gifts', 'ส่งของขวัญ (G)'), sound: tool('sliders', 'เสียง', 'sound', 'SoundFont แมพเสียง มิกเซอร์ จูนเสียง ไมค์'), settings: tool('gear', 'ตั้งค่า', 'settings', 'ธีมและการตั้งค่า') }
+const tools = { songs, gifts: tool('gift', 'ของขวัญ', 'gifts', 'ส่งของขวัญ (G)'), live: tool('live', 'กล้อง · จอ', 'live', 'กล้องมือถือ กล้อง USB และสิ่งที่แต่ละจอแสดง (L)'), sound: tool('sliders', 'เสียง', 'sound', 'SoundFont แมพเสียง มิกเซอร์ จูนเสียง ไมค์'), settings: tool('gear', 'ตั้งค่า', 'settings', 'ธีมและการตั้งค่า') }
 const look = (ic, text, name, title) => h('button.btn.tool', { type: 'button', title, 'aria-pressed': 'false', onclick: () => setUi({ [name]: !ui(name) }) }, icon(ic), h('span', text))
 const looks = { chords: look('chord', 'คอร์ด', 'chords', 'แสดงคอร์ดเพลง (C)'), tab: look('tab', 'แท็บ', 'tab', 'แสดงแท็บกีตาร์ (T)') }
 const full = iconButton('full', 'เต็มจอ (F11)', () => tell('fullscreen'), 'ghost')
@@ -38,6 +38,9 @@ const songOnly = [seek, play, next, stop, h('i.sep'), key, tempo, h('i.sep')]
 
 export const root = h('div.bar.panel', { role: 'toolbar', 'aria-label': 'แถบควบคุม' }, songOnly,
   h('label.vol', { title: 'เสียงดนตรี' }, icon('sound'), music), h('div.vol', micBtn, h('div.micmeter', meter), micVol), h('i.sep'), Object.values(looks), Object.values(tools), full, upnext)
+
+// while a drawer is open the bar stays, and the words have to end above it
+new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', innerHeight - root.offsetTop + 'px')).observe(root)
 
 export function state() {
   const s = S.state, active = s.phase === 'singing' || s.phase === 'loading' || s.phase === 'listening', notes = active && s.phase !== 'listening' && !(s.now?.video > 0)

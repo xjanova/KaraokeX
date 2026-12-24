@@ -54,7 +54,6 @@ export function setTheme(name) {
   theme = name
   still = null
   const own = ui('background')
-  document.getElementById('bgdim').style.setProperty('--dim', ui('dim'))
   img.classList.remove('on')
   img.onload = () => { img.classList.add('on'); hasPicture = true }
   img.onerror = () => { hasPicture = false }

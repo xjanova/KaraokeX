@@ -1,15 +1,16 @@
-// Look, singing, devices, library, second screen, phones.
+// Look, singing, devices, library, phones.
 import { S, h, fill, icon, button, dial, toggle, choose, segments, on, ask, tell, toast, count, ui, setUi } from './core.js'
 import * as sheet from './sheet.js'
 import * as stage from './stage.js'
 import { phonePanel } from './gifts.js'
 import * as library from './library.js'
 import * as about from './about.js'
+import * as live from './live.js'
 import { status } from './mic.js'
 
 const body = h('div.pane')
 let tab = 'look', scan = null
-const tabs = h('div.tabs', { role: 'tablist' }, [['look', 'หน้าตา', 'palette'], ['chords', 'คอร์ด', 'chord'], ['sing', 'การร้อง', 'mic'], ['device', 'ลำโพงและไมค์', 'phones'], ['library', 'คลังเพลง', 'folder'], ['screens', 'จอที่สอง', 'screen'], ['phone', 'มือถือ', 'phone'], ['keys', 'ปุ่มลัด', 'keys'], ['about', 'เกี่ยวกับ', 'info']].map(([v, text, ic]) => h('button', { type: 'button', role: 'tab', 'data-v': v, onclick: () => go(v) }, icon(ic), h('span', text))))
+const tabs = h('div.tabs', { role: 'tablist' }, [['look', 'หน้าตา', 'palette'], ['chords', 'คอร์ด', 'chord'], ['sing', 'การร้อง', 'mic'], ['device', 'ลำโพงและไมค์', 'phones'], ['library', 'คลังเพลง', 'folder'], ['phone', 'มือถือ', 'phone'], ['keys', 'ปุ่มลัด', 'keys'], ['about', 'เกี่ยวกับ', 'info']].map(([v, text, ic]) => h('button', { type: 'button', role: 'tab', 'data-v': v, onclick: () => go(v) }, icon(ic), h('span', text))))
 function go(v) {
   tab = v
   for (const t of tabs.children) { t.classList.toggle('on', t.dataset.v === v); t.setAttribute('aria-selected', String(t.dataset.v === v)) }
@@ -23,6 +24,7 @@ const option = (name, text, small) => opt(text, small, toggle(S.options[name], a
 const pages = {
   look: () => [
     h('div.themes', [['neon', 'นีออน', 'คอนเสิร์ตกลางคืน'], ['fair', 'งานวัด', 'เวทีลูกทุ่ง'], ['sea', 'ทะเล', 'สว่าง อ่านง่าย'], ['band', 'วงดนตรีสด', 'นักดนตรี 3 มิติเล่นตามโน้ต']].map(([v, n, s]) => h('button.themecard.card.can', { type: 'button', class: v + (ui('theme') === v ? ' pick' : ''), onclick: () => { setUi({ theme: v }); go('look') } }, h('i.preview'), h('b', n), h('small.muted', s)))),
+    h('p.muted', 'ใช้กับทุกจอที่ไม่ได้ตั้งไว้เอง ', button('ตั้งแยกแต่ละจอ', 'screen', () => live.show('screens'), 'small')),
     ui('theme') !== 'band' && look('bandOver', 'ให้วงดนตรีขึ้นเวทีในธีมนี้ด้วย', 'ตัวละครเล่นตามโน้ตของเพลง'),
     h('h3', 'เนื้อเพลง'), h('label.field', h('span', 'ขนาด'), segments([[0.8, 'เล็ก'], [1, 'ปกติ'], [1.2, 'ใหญ่'], [1.4, 'ใหญ่มาก']], ui('lyricSize'), v => setUi({ lyricSize: v }))),
     h('label.field', h('span', 'แบบอักษร'), choose([['Mitr', 'มิตร (หนา อ่านง่าย)'], ['Kanit', 'คณิต'], ['Prompt', 'พร้อมท์'], ['Sarabun', 'สารบรรณ'], ['Mali', 'มะลิ (ลายมือ)'], ['Itim', 'ไอติม'], ['Chonburi', 'ชลบุรี (มีหัวแบบป้าย)'], ['Charm', 'ชาร์ม (ลายไทย)']], ui('lyricFont'), v => setUi({ lyricFont: v }), 'แบบอักษรเนื้อเพลง')),
@@ -53,13 +55,8 @@ const pages = {
   },
   library: () => [library.page(),
     option('checkLibrary', 'ตรวจไฟล์เพลงให้เบื้องหลัง', 'หาเพลงที่เสียและเพลงที่มีทำนองนำ หยุดเองตอนร้องเพลง'), scan && h('p.muted', scan.done >= scan.all ? `ตรวจครบแล้ว พบไฟล์เสีย ${count(scan.bad)} เพลง` : `ตรวจแล้ว ${count(scan.done)} จาก ${count(scan.all)} เพลง`), scan && scan.done < scan.all && h('div.gauge', h('i', { style: { width: scan.done / scan.all * 100 + '%' } }))],
-  screens: async () => {
-    const all = await ask('screens')
-    if (all.length < 2) return [h('div.empty', icon('screen'), h('p', 'ต่อจอหรือทีวีเพิ่มก่อน แล้วจะเปิดจอเนื้อเพลงให้คนดูได้ที่นี่'))]
-    return [h('p.muted', 'จอที่สองแสดงเนื้อเพลง คะแนน และวงดนตรีเต็มจอโดยไม่มีปุ่ม จอนี้ใช้เลือกเพลงได้ตามปกติ'), h('div.wraprow', all.map(s => h('button.btn.monitor', { type: 'button', class: s.open ? 'on' : '', onclick: async () => { try { await ask(s.open ? 'stage.close' : 'stage.open', { screen: s.index }) } catch (e) { toast(e.message, 'error') } setTimeout(() => { if (tab === 'screens') go('screens') }, 500) } }, icon('screen'), h('span', `จอ ${s.index + 1}${s.primary ? ' (หลัก)' : ''}`), h('small.num', `${s.width}×${s.height}`), h('small', s.open ? 'กดเพื่อปิด' : 'กดเพื่อเปิด'))))]
-  },
   phone: () => [phonePanel(true), option('phoneSongs', 'ให้จองเพลงจากมือถือได้')],
-  keys: () => [h('div.keys', [['Space', 'พัก / เล่นต่อ'], ['N', 'เพลงต่อไป'], ['/', 'ค้นหาเพลง'], ['G', 'ส่งของขวัญ'], ['M', 'เปิด / ปิดไมค์'], ['C', 'แสดง / ซ่อนคอร์ด'], ['T', 'แสดง / ซ่อนแท็บกีตาร์'], ['+  −', 'เพิ่ม / ลดคีย์'], ['[  ]', 'ช้าลง / เร็วขึ้น'], ['←  →', 'ถอย / ข้าม 5 วินาที'], ['↑  ↓', 'เสียงดนตรีดังขึ้น / เบาลง'], ['1 – 8', 'เสียงประกอบ ปรบมือ เฮ แตร'], ['F11', 'เต็มจอ'], ['Esc', 'ปิดหน้าต่างที่เปิดอยู่']].map(([k, t]) => [h('kbd', k), h('span', t)]))],
+  keys: () => [h('div.keys', [['Space', 'พัก / เล่นต่อ'], ['N', 'เพลงต่อไป'], ['/', 'ค้นหาเพลง'], ['G', 'ส่งของขวัญ'], ['M', 'เปิด / ปิดไมค์'], ['S', 'ห้องเสียง'], ['L', 'กล้องและจอ'], ['C', 'แสดง / ซ่อนคอร์ด'], ['T', 'แสดง / ซ่อนแท็บกีตาร์'], ['+  −', 'เพิ่ม / ลดคีย์'], ['[  ]', 'ช้าลง / เร็วขึ้น'], ['←  →', 'ถอย / ข้าม 5 วินาที'], ['↑  ↓', 'เสียงดนตรีดังขึ้น / เบาลง'], ['1 – 8', 'เสียงประกอบ ปรบมือ เฮ แตร'], ['F11', 'เต็มจอ'], ['Esc', 'ปิดหน้าต่างที่เปิดอยู่']].map(([k, t]) => [h('kbd', k), h('span', t)]))],
   about: () => [about.page(), option('checkUpdates', 'ตรวจหาเวอร์ชันใหม่ให้เอง', 'ถามเว็บ XMAN Studio เงียบ ๆ ตอนไม่ได้ร้องเพลง'), option('news', 'แสดงข่าวและเพลงใหม่จาก XMAN Studio', 'โหลดมาเก็บไว้ในเครื่อง ชั่วโมงละครั้งตอนไม่ได้ร้องเพลง')],
 }
 on('scan', m => { scan = m; if (sheet.name() === 'settings' && tab === 'library') go('library') })

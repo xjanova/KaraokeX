@@ -1,6 +1,6 @@
 import { connect, ask, tell, on, emit, report } from './host.js'
 import * as clock from './clock.js'
-import { S, main, h, fill, ui, withBand, setUi, avatars, avatar, toast } from './core.js'
+import { S, main, screenId, h, fill, icon, ui, scene, sings, withBand, low, setUi, avatars, avatar, toast } from './core.js'
 import * as stage from './stage.js'
 import * as bar from './bar.js'
 import * as sheet from './sheet.js'
@@ -17,6 +17,10 @@ import * as about from './about.js'
 import { newsBox, news as showNews } from './xman.js'
 import * as video from './video.js'
 import * as mic from './mic.js'
+import * as cams from './cams.js'
+import { changed as camerasChanged } from './cam/feed.js'
+import * as wall from './wall.js'
+import './live.js'
 
 const root = document.getElementById('app')
 addEventListener('error', e => report('error', e.error ?? e.message))
@@ -42,7 +46,9 @@ async function useBand() {
 // ---------------------------------------------------------------- views
 const audience = h('div.audience', { hidden: true }), news = main ? null : newsBox(false)
 function audienceView() {
-  fill(audience, h('div.logo', h('b', 'Karaoke'), h('i', 'X')), h('div.audcols',
+  if (audience.hidden) return
+  const now = S.state.phase !== 'idle' && S.state.now
+  fill(audience, h('div.logo', h('b', 'Karaoke'), h('i', 'X')), now && h('div.nowline.panel', icon('mic'), h('span.muted', 'กำลังร้อง'), h('b.clip', now.title), now.singer && h('span.clip', now.singer)), h('div.audcols',
     h('section.panel.crest', h('h2', 'เพลงต่อไป'), S.queue.length ? S.queue.slice(0, 5).map((q, i) => h('div.item.card', h('span.n.num', i + 1), avatar(q.singer, q.avatar), h('div.names', h('div.t.clip', q.title), h('div.a.clip', [q.singer, q.artist].filter(Boolean).join(' · '))))) : h('p.muted', 'รอเพลงแรกของคืนนี้')),
     S.ranking.length ? h('section.panel.crest', h('h2', 'อันดับวันนี้'), S.ranking.map(p => h('div.rank.card', h('span.medalno', { class: 'm' + p.rank }, p.rank), avatar(p.singer, 0), h('div.grow', h('div.clip', p.singer || 'ไม่ระบุชื่อ'), h('small.clip.muted', p.title)), h('b.num', p.total)))) : null,
     S.phone.on && S.phone.url ? h('section.panel.crest.scan', h('h2', 'ส่งของขวัญ · จองเพลง'), qr(S.phone.url), h('p', 'สแกนด้วยมือถือ')) : null, news))
@@ -51,12 +57,13 @@ function audienceView() {
 
 let phase = ''
 function view() {
-  const p = S.state.phase, idle = p === 'idle', done = p === 'result' || p === 'listening'
+  const p = S.state.phase, idle = p === 'idle', done = p === 'result' || p === 'listening', list = !main && (scene() === 'queue' || idle && sings())
   songs.home.hidden = !idle || !main
-  audience.hidden = !idle || main
-  stage.root.hidden = idle || done
-  result.show(done ? S.result : null)
+  if (audience.hidden === list) { audience.hidden = !list; audienceView() }
+  stage.root.hidden = !(stage.bare() || sings() && !idle && !done)
+  result.show(done && sings() ? S.result : null)
   result.state()
+  document.body.dataset.scene = scene()
   if (p !== phase) {
     const from = phase
     phase = p
@@ -65,7 +72,7 @@ function view() {
     if (idle && sheet.name() === 'songs') sheet.close()
     if (idle) { stage.load(null); band?.load(null) }
     if (idle && main && from) songs.find()
-    if (idle && !main) audienceView()
+    audienceView()
     if (p === 'loading') stage.root.dataset.began = '0'
     wake()
     stage.size()
@@ -74,6 +81,8 @@ function view() {
   bar.state()
   songs.queue()
   band?.state?.()
+  cams.draw()
+  wall.draw()
 }
 
 // ---------------------------------------------------------------- the bar goes away while somebody sings
@@ -92,14 +101,17 @@ on('clock', m => clock.heard(m))
 on('seek', m => { clock.jump(m.t); stage.jumped(m.t); band?.jumped(m.t) })
 on('song', m => { S.song = m; clock.jump(0); stage.load(m); band?.load(m); bar.state() })
 on('result', m => { S.result = m; S.ranking = m.top; if (phase === 'result') view() })
-on('queue', m => { S.queue = m.queue; bar.queue(); songs.queue(); if (!main && phase === 'idle') audienceView() })
+on('queue', m => { S.queue = m.queue; bar.queue(); songs.queue(); audienceView(); wall.draw() })
 on('library', m => { S.library = m.library; songs.library() })
 on('pads', m => { S.pads = m.pads })
-on('phone', m => { S.phone = m.phone; if (!main && phase === 'idle') audienceView() })
+on('phone', m => { S.phone = m.phone; audienceView(); wall.draw() })
 on('singers', m => { S.singers = m.singers; songs.singers() })
 on('devices', m => { S.devices = m.devices })
 on('ui', m => { S.ui = m.ui; applied(m.ui) })
 on('ui-changed', set => applied(set))
+on('screens', () => applied())
+on('cams', () => { camerasChanged(); cams.draw() })
+cams.onchanged(() => { document.documentElement.toggleAttribute('data-low', low()); stage.parts(); band?.resize() })
 on('sheet', m => { bar.opened(m.name); wake(); stage.size() })
 on('resized', () => stage.size())
 on('voice', m => band?.voice(m))
@@ -107,21 +119,23 @@ on('gift', m => { S.state.coins = m.coins; band?.gift(m) })
 
 let last = ''
 function applied() {
-  const now = JSON.stringify(S.ui)
+  const now = JSON.stringify([S.ui, S.own])
   if (now === last) return
   last = now
   const theme = ui('theme'), d = document.documentElement
   if (d.dataset.theme !== theme || !theme) d.dataset.theme = theme
-  d.toggleAttribute('data-withband', withBand())
+  d.toggleAttribute('data-low', low())
   d.style.setProperty('--scale', ui('scale'))
+  d.style.setProperty('--dim', ui('dim'))
   backdrop.setTheme(theme)
   stage.lane.theme()
   songs.theme()
   loadFont().then(() => stage.size())
   stage.strip.theme()
-  if (S.song) stage.parts()
+  stage.parts()
   bar.shown()
   useBand()
+  if (phase) view()
   resize()
 }
 
@@ -129,6 +143,7 @@ function resize() {
   fx.resize()
   backdrop.resize()
   sheet.place()
+  cams.resize()
   stage.size()
   band?.resize()
 }
@@ -144,7 +159,7 @@ addEventListener('keydown', e => {
   const s = S.state, song = s.phase === 'singing' || s.phase === 'listening'
   const k = e.code
   const act = {
-    Space: () => song ? tell('pause') : phase !== 'loading' && S.queue.length && tell('start'), KeyN: () => phase !== 'idle' && tell('next'), Slash: openSongs, KeyG: () => sheet.toggle('gifts'), KeyM: () => tell('mic', { on: !s.mic.on }), KeyS: () => sheet.toggle('sound'), KeyC: () => setUi({ chords: !ui('chords') }), KeyT: () => setUi({ tab: !ui('tab') }),
+    Space: () => song ? tell('pause') : phase !== 'loading' && S.queue.length && tell('start'), KeyN: () => phase !== 'idle' && tell('next'), Slash: openSongs, KeyG: () => sheet.toggle('gifts'), KeyM: () => tell('mic', { on: !s.mic.on }), KeyS: () => sheet.toggle('sound'), KeyL: () => sheet.toggle('live'), KeyC: () => setUi({ chords: !ui('chords') }), KeyT: () => setUi({ tab: !ui('tab') }),
     Equal: () => tell('key', { d: 1 }), NumpadAdd: () => tell('key', { d: 1 }), Minus: () => tell('key', { d: -1 }), NumpadSubtract: () => tell('key', { d: -1 }), BracketLeft: () => tell('tempo', { d: -0.05 }), BracketRight: () => tell('tempo', { d: 0.05 }),
     ArrowLeft: () => song && tell('seek', { t: clock.position() - 5000 }), ArrowRight: () => song && tell('seek', { t: clock.position() + 5000 }), ArrowUp: () => tell('volume', { music: Math.min(1.2, s.music + 0.05) }), ArrowDown: () => tell('volume', { music: Math.max(0, s.music - 0.05) }),
   }[k]
@@ -170,7 +185,7 @@ function loop(now) {
   moved = now
   const t = clock.position(now) + 12 // what is drawn now is seen a moment later
   try {
-    const film = video.showing() // it covers the pictures behind it
+    const film = video.showing() || cams.covers() // it covers the pictures behind it
     if (!film) backdrop.frame(t, dt)
     if (!stage.root.hidden) stage.frame(t, dt)
     if (band && withBand() && !film) band.frame(t, dt)
@@ -184,10 +199,10 @@ function loop(now) {
 async function start() {
   await connect()
   const m = await ask('init')
-  Object.assign(S, { version: m.version, build: m.build, license: m.license, xman: m.xman, update: m.update, library: m.library, state: m.state, song: m.song, result: m.result, queue: m.queue, options: m.options, singers: m.singers, pads: m.pads, ranking: m.ranking, gifts: m.gifts, presets: m.presets, programs: m.programs, drums: m.drums, families: m.families, devices: m.devices, phone: m.phone, ui: m.ui, favourites: new Set(m.favourites) })
+  Object.assign(S, { version: m.version, build: m.build, license: m.license, xman: m.xman, update: m.update, library: m.library, state: m.state, song: m.song, result: m.result, queue: m.queue, options: m.options, singers: m.singers, pads: m.pads, ranking: m.ranking, gifts: m.gifts, presets: m.presets, programs: m.programs, drums: m.drums, families: m.families, devices: m.devices, phone: m.phone, ui: m.ui, screens: m.screens, own: m.screens.find(s => s.id === screenId)?.ui ?? {}, cams: m.cams, givers: m.givers, favourites: new Set(m.favourites) })
   await Promise.all(Array.from({ length: 8 }, (_, i) => new Promise(done => { const im = new Image(); im.onload = () => { avatars.add(i + 1); done() }; im.onerror = done; im.src = `img/avatars/${i + 1}.png` })))
   sheet.define('songs', 'เพลงและคิว', 'right', () => ({ body: songs.drawer, shown: () => songs.find() }), { width: '40rem' })
-  root.replaceChildren(stage.root, result.root, songs.home, audience, ...(main ? [sheet.root, bar.root] : []))
+  root.replaceChildren(stage.root, result.root, songs.home, ...(main ? [sheet.root, bar.root] : [wall.sign, wall.root, audience, wall.foot]))
   library.watch(root)
   applied()
   await loadFont()
