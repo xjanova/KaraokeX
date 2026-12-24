@@ -5,7 +5,7 @@ import * as sheet from './sheet.js'
 import { qr } from './gifts.js'
 import { places, put, below, withCams } from './cams.js'
 import { Shot, open_ } from './cam/shot.js'
-import { problems, devices } from './cam/feed.js'
+import { problems, devices, waiting } from './cam/feed.js'
 
 const body = h('div.pane')
 let tab = 'screens', screen = '', chosen = ''
@@ -162,15 +162,22 @@ async function add(d) {
 async function pair(args) {
   busy = 'pair'
   draw()
-  await action('cam.pair', args)
+  await action('cam.pair', args, r => { if (args.home === false && !r.site) toast('ยังติดต่อเว็บไม่ได้ ใช้ QR ของเครื่องนี้ไปก่อนนะคะ', 'error') })
   busy = ''
   draw(true)
 }
 const look = (c, name, v) => tellSoon('look ' + c.id + name, 'cam.set', { cam: c.id, set: { [name]: v } })
 
+/** A phone opens the page of the site from anywhere, but its picture gets through only inside the same network. */
+function stateOf(c) {
+  if (c.fault) return ['warn', c.fault]
+  if (!c.live) return ['muted', 'มือถือหลุดไป รอต่อกลับมาเอง']
+  if (c.phone && waiting(c.id) > (c.web ? 16_000 : 9000)) return ['warn', 'ต่อแล้ว แต่ภาพยังมาไม่ถึง ให้มือถือใช้ Wi‑Fi เดียวกับเครื่องนี้ (Wi‑Fi สำหรับแขกมักใช้ไม่ได้)']
+  return c.on ? ['onair', 'ขึ้นจออยู่'] : ['muted', 'พร้อมขึ้นจอ']
+}
 function camCard(c) {
   const name = h('input.camname', { type: 'text', value: c.name, maxlength: '40', 'aria-label': 'ชื่อกล้อง', onchange: () => name.value.trim() && action('cam.set', { cam: c.id, name: name.value.trim() }), onkeydown: e => { if (e.key === 'Enter') name.blur() } })
-  const state = c.fault ? h('small.warn', c.fault) : !c.live ? h('small.muted', 'มือถือหลุดไป รอต่อกลับมาเอง') : h('small', { class: c.on ? 'onair' : 'muted' }, c.on ? 'ขึ้นจออยู่' : 'พร้อมขึ้นจอ')
+  const [cls, text] = stateOf(c), state = h('small', { class: cls, 'data-state': c.id }, text)
   return h('div.camcard.card', { class: c.id === chosen ? 'pick' : '' }, h('button.camthumb', { type: 'button', title: 'แต่งภาพ', 'aria-label': `แต่งภาพ ${c.name}`, onclick: () => { chosen = c.id; draw() } }, icon(c.phone ? 'phone' : 'camera'), c.live && !c.fault && shot('thumb' + c.id, c, { plain: true }).root),
     h('div.grow', name, state), h('label.row.onoff', h('span', 'ขึ้นจอ'), toggle(c.on, v => action('cam.set', { cam: c.id, on: v }), `ขึ้นจอ ${c.name}`)),
     iconButton('sliders', 'แต่งภาพและฉากหลัง', () => { chosen = chosen === c.id ? '' : c.id; draw() }, c.id === chosen ? 'on small' : 'small'),
@@ -226,9 +233,11 @@ function pairBox() {
   const p = S.cams.pair, sw = toggle(p.on, v => pair({ on: v }), 'ให้มือถือเป็นกล้อง')
   sw.disabled = busy === 'pair'
   return h('section.pairbox.card', h('div.row', icon('phone'), h('div.grow', h('b', 'ใช้มือถือเป็นกล้อง'), h('small.muted', 'สแกน QR แล้วภาพขึ้นจอ ต่อได้พร้อมกัน 4 เครื่อง')), sw),
-    busy === 'pair' ? h('div.spinner') : p.on && p.url ? [h('div.qrrow', qr(p.url, 'สแกนเพื่อใช้มือถือเป็นกล้อง'), h('ol.steps', h('li', h('span', 'ต่อ Wi‑Fi เดียวกับเครื่องนี้ แล้วสแกน')), h('li', h('span', 'มือถือจะเตือนว่าการเชื่อมต่อไม่เป็นส่วนตัว เพราะหน้านี้มาจากเครื่องของคุณเอง ไม่ได้มาจากอินเทอร์เน็ต', h('br'), h('b', 'Android'), ' กด “ขั้นสูง” แล้ว “ไปยัง…”', h('br'), h('b', 'iPhone'), ' กด “แสดงรายละเอียด” แล้ว “เข้าชมเว็บไซต์นี้”')), h('li', h('span', 'กด “เปิดกล้อง” แล้วกดอนุญาต')))),
+    busy === 'pair' ? h('div.spinner') : p.on && p.url ? [h('div.qrrow', qr(p.url, 'สแกนเพื่อใช้มือถือเป็นกล้อง'), h('ol.steps', h('li', h('span', 'ให้มือถือต่อ Wi‑Fi เดียวกับเครื่องนี้ แล้วสแกน')), !p.site && h('li', h('span', 'มือถือจะเตือนว่าการเชื่อมต่อไม่เป็นส่วนตัว เพราะหน้านี้มาจากเครื่องของคุณเอง ไม่ได้มาจากอินเทอร์เน็ต', h('br'), h('b', 'Android'), ' กด “ขั้นสูง” แล้ว “ไปยัง…”', h('br'), h('b', 'iPhone'), ' กด “แสดงรายละเอียด” แล้ว “เข้าชมเว็บไซต์นี้”')), h('li', h('span', 'กด “เปิดกล้อง” แล้วกดอนุญาต')))),
+      p.lost && h('p.warn', 'ตอนนี้ติดต่อเว็บไม่ได้ กล้องที่ขึ้นจออยู่ใช้ต่อได้ ส่วนมือถือเครื่องใหม่ให้ใช้ QR แบบไม่ต้องมีเน็ต'),
       h('div.optgrid', opt('ขึ้นจอทันทีที่ต่อได้', 'ปิดไว้ = คุณกดขึ้นจอเอง', toggle(S.cams.atOnce, v => action('cam.set', { atOnce: v }), 'ขึ้นจอทันทีที่ต่อได้'))),
-      h('div.wraprow', button('เปลี่ยน QR ใหม่', 'repeat', () => pair({ on: true, renew: true }), 'small'), h('span.muted.url', p.url.replace(/\?.*/, ''))), h('p.muted', 'ถ้ามือถือเปิดหน้าไม่ขึ้น ให้กด “อนุญาต” ในหน้าต่าง Windows Firewall แล้วสแกนใหม่')] : p.problem && h('p.warn', p.problem))
+      h('div.wraprow', button('เปลี่ยน QR ใหม่', 'repeat', () => pair({ on: true, renew: true }), 'small'), p.site ? button('ใช้ QR แบบไม่ต้องมีเน็ต', 'phone', () => pair({ on: true, home: true }), 'small') : p.offered && button('ใช้ QR ผ่านเว็บ (ไม่มีคำเตือน)', 'phone', () => pair({ on: true, home: false }), 'small'), h('span.muted.url', p.url.replace(/\?.*/, ''))),
+      h('p.muted', p.site ? 'หน้ากล้องเปิดผ่านเว็บ แต่ภาพส่งตรงจากมือถือมาที่จอในบ้าน ไม่ผ่านเว็บ' : 'ถ้ามือถือเปิดหน้าไม่ขึ้น ให้กด “อนุญาต” ในหน้าต่าง Windows Firewall แล้วสแกนใหม่')] : p.problem && h('p.warn', p.problem))
 }
 
 function camsPage() {
@@ -250,8 +259,15 @@ function refresh() {
     if (c) s.update(c)
   }
 }
+let awake = 0
 setInterval(() => {
-  if (!open() || tab !== 'cams') return
+  if (!open() || tab !== 'cams') { awake = 0; return }
+  // while somebody looks at the code, the program listens closely for a phone that scans it
+  if (S.cams.pair.site && Date.now() - awake > 60_000) { awake = Date.now(); tell('cam.awake') }
+  for (const e of body.querySelectorAll('[data-state]')) {
+    const c = S.cams.list.find(x => x.id === e.dataset.state)
+    if (c) [e.className, e.textContent] = stateOf(c)
+  }
   const v = shots.get('edit' + chosen)
   if (v?.sink) v.sink.textContent = !v.stats ? '' : v.stats.fps < 9 && v.look.bg !== 'green' ? `เครื่องนี้ตัดฉากหลังได้ ${Math.round(v.stats.fps)} ภาพต่อวินาที ภาพจะกระตุก ใช้ฉากเขียวหรือภาพปกติจะลื่นกว่า` : ''
 }, 1000)
