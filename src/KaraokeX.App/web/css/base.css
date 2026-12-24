@@ -59,7 +59,7 @@ input[type=range]{-webkit-appearance:none;appearance:none;height:1.7rem;backgrou
 input[type=range]::-webkit-slider-runnable-track{height:.42rem;border-radius:1rem;background:linear-gradient(90deg,var(--main-flat) var(--p),var(--track) var(--p))}
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:1.25rem;height:1.25rem;margin-top:-.42rem;border-radius:50%;background:var(--knob);border:.16rem solid var(--knob-ring);box-shadow:0 .1rem .35rem #0006}
 input[type=range].mid::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--track) min(50%,var(--p)),var(--main-flat) min(50%,var(--p)) max(50%,var(--p)),var(--track) max(50%,var(--p)))}
-input[type=text],input[type=search],select{height:2.7rem;border-radius:var(--r-btn);border:var(--field-border);background:var(--field);color:var(--field-text);padding:0 .9rem;min-width:0;user-select:text;-webkit-user-select:text}
+input:is([type=text],[type=password]),input[type=search],select{height:2.7rem;border-radius:var(--r-btn);border:var(--field-border);background:var(--field);color:var(--field-text);padding:0 .9rem;min-width:0;user-select:text;-webkit-user-select:text}
 input::placeholder{color:var(--field-soft)}
 select option{background:var(--menu);color:var(--menu-text)}
 .switch{position:relative;width:3.1rem;height:1.7rem;border-radius:2rem;background:var(--track);flex:none;transition:background .15s}

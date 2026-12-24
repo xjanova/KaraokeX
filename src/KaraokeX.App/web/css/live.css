@@ -159,3 +159,19 @@ input.camname:focus{background:var(--field);color:var(--field-text)}
 .scenery img{width:100%;height:100%;object-fit:cover;display:block}
 input[type=color]{width:3.6rem;height:2.5rem;padding:.2rem;border-radius:.7rem;border:var(--field-border);background:var(--field);cursor:pointer;flex:none}
 @media (orientation:portrait),(max-width:1100px){.lookgrid{grid-template-columns:1fr}}
+
+/* ---------- live video */
+[data-air] :is(#toasts,.michint){display:none!important}
+.airhead,.airplace{display:grid;gap:.7rem;padding:.9rem 1rem}
+.airhead{grid-template-columns:auto 1fr auto;align-items:center;gap:1rem}
+.airhead b{font-size:1.25rem}
+.airhead small,.airplace small{display:block}
+.airlight{width:3rem;height:3rem;border-radius:50%;display:grid;place-items:center;font-size:1.7rem;background:var(--track);flex:none}
+.airhead.on .airlight{background:#e0123a;color:#fff;animation:airpulse 1.6s infinite}
+.airmark{min-width:2.9rem;height:2.2rem;padding:0 .5rem;border-radius:.6rem;display:grid;place-items:center;background:var(--c);color:#fff;font-weight:700;flex:none}
+.airplace input{flex:1;min-width:0}
+.airplace .switch:disabled{opacity:.5;cursor:default}
+.airplace .steps{margin:0;gap:.45rem;font-size:.96rem;line-height:1.45}
+.tool.onair,.tool.onair.on{background:#e0123a;color:#fff}
+@keyframes airpulse{50%{box-shadow:0 0 0 .5rem #e0123a33}}
+@media (prefers-reduced-motion:reduce){.airhead.on .airlight{animation:none}}

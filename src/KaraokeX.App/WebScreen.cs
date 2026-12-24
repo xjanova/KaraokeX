@@ -19,6 +19,9 @@ internal sealed class WebScreen : IClient, IDisposable
     private WebView2? _view;
     private bool _disposed;
 
+    /// <summary>The hidden screen whose picture is broadcast.</summary>
+    public bool OnAir => _name == Show.AirScreen;
+
     /// <summary>role: main or stage; name: which screen it is, see <see cref="ScreenSetup"/>.</summary>
     public WebScreen(Control parent, Show show, string role, string name = "main") { _parent = parent; _show = show; _role = role; _name = name; }
 
@@ -36,7 +39,7 @@ internal sealed class WebScreen : IClient, IDisposable
         _environment ??= CoreWebView2Environment.CreateAsync(null, Path.Combine(_show.Options.Data, "browser"), new CoreWebView2EnvironmentOptions
         {
             // the second feature would hide this PC's address from a phone that wants to send its picture here
-            AdditionalBrowserArguments = "--disable-features=msSmartScreenProtection,WebRtcHideLocalIpsWithMdns --autoplay-policy=no-user-gesture-required " + (Environment.GetEnvironmentVariable("KARAOKEX_BROWSER_ARGS") ?? ""),
+            AdditionalBrowserArguments = "--disable-features=msSmartScreenProtection,WebRtcHideLocalIpsWithMdns --autoplay-policy=no-user-gesture-required --auto-accept-this-tab-capture " + (Environment.GetEnvironmentVariable("KARAOKEX_BROWSER_ARGS") ?? ""),
         });
         await view.EnsureCoreWebView2Async(await _environment);
         if (_disposed) return;
@@ -62,6 +65,8 @@ internal sealed class WebScreen : IClient, IDisposable
             e.State = ok ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
             e.Handled = true;
         };
+        // only the hidden screen may film itself, and only itself
+        core.ScreenCaptureStarting += (_, e) => { if (!OnAir || !e.OriginalSourceFrameInfo.Source.StartsWith(Host, StringComparison.Ordinal)) e.Cancel = true; };
         core.DownloadStarting += (_, e) => e.Cancel = true;
         core.WebMessageReceived += (_, e) =>
         {
@@ -73,7 +78,15 @@ internal sealed class WebScreen : IClient, IDisposable
         core.ProcessFailed += (_, e) => Failed(e.ProcessFailedKind);
         _show.Connect(this);
         core.Navigate($"{Host}index.html?role={_role}&screen={Uri.EscapeDataString(_name)}");
-        view.Focus();
+        // on a monitor with larger letters the picture would otherwise be a cut-out of another size
+        if (OnAir) view.ZoomFactor = 96.0 / view.DeviceDpi; else view.Focus();
+    }
+
+    /// <summary>Runs a line of our own as if somebody had clicked: a page may only film itself after a click.</summary>
+    public async Task Click(string script)
+    {
+        if (_disposed || _view?.CoreWebView2 is not { } core) return;
+        await core.CallDevToolsProtocolMethodAsync("Runtime.evaluate", Json.Text(new { expression = script, userGesture = true }));
     }
 
     /// <summary>The picture crashed (driver, memory). The music runs in this process and goes on; bring the picture back.</summary>

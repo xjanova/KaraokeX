@@ -29,6 +29,10 @@ internal interface IShell
     void OpenStage(string id);
     void CloseStage(string id);
     void NameScreens();
+    /// <summary>The hidden screen that is broadcast.</summary>
+    void OpenAir(int width, int height);
+    void CloseAir();
+    void ClickAir(string script);
     void OpenCameraPrivacy();
     void KeepAwake(bool on);
     void OpenFolder(string path);
@@ -165,6 +169,7 @@ internal sealed partial class Show : IDisposable
         if (_finder is not null && now >= _finderAt) { _finderAt = now + 60; SendInputs(); }
         if (_meterClients.Count > 0 && now >= _metersAt) { _metersAt = now + 60; SendMeters(); }
         if (_devicesAt > 0 && now >= _devicesAt) { _devicesAt = 0; Send(new { type = "devices", devices = DeviceLists() }); }
+        if (_air is not null && now >= _airAt) AirTick();
         if (_nextAt > 0 && now >= _nextAt) { _nextAt = 0; PlayNext(); }
         if (now >= _camerasAt) CheckCameras();
         if (_saveAt > 0 && now >= _saveAt) Save();
@@ -206,6 +211,7 @@ internal sealed partial class Show : IDisposable
         try { m = JsonSerializer.Deserialize<JsonElement>(json); }
         catch (JsonException) { return; }
         if (m.ValueKind != JsonValueKind.Object) return;
+        if (client is WebScreen { OnAir: true } && FromAir(new Args(m))) return;
         Post(() => Handle(client, new Args(m)));
     }
 
@@ -376,6 +382,7 @@ internal sealed partial class Show : IDisposable
     public void Dispose()
     {
         _stop = true;
+        _air?.Dispose();
         _scan?.Dispose();
         _finder?.Dispose();
         Phone.Dispose();

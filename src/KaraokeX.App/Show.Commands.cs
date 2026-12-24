@@ -284,6 +284,14 @@ internal sealed partial class Show
         ["phone"] = (_, a) => TogglePhone(a),
         ["fullscreen"] = (_, a) => { Shell?.Fullscreen(a.Has("on") ? a.Bool("on", false) : null); SendState(); return null; },
 
+        // live video
+        ["air"] = (_, _) => AirInfo(),
+        ["air.place"] = (_, a) => ChangePlace(a),
+        ["air.look"] = (_, a) => ChangeAir(a),
+        ["air.start"] = (_, _) => StartAir(),
+        ["air.stop"] = (_, _) => { StopAir(); return null; },
+        ["air.page"] = (_, a) => { if (AirPages.TryGetValue(a.Text("kind", 20), out var url)) Shell?.OpenLink(new Uri(url)); return null; },
+
         // the other screens and the cameras
         ["screens"] = (_, _) => ScreenList(),
         ["screen.on"] = (_, a) => { SwitchScreen(a.Text("screen", 40), a.Bool("on", true)); return null; },
@@ -324,7 +332,7 @@ internal sealed partial class Show
         gifts = Gifts.Select(g => new { id = g.Id, name = g.Name, price = g.Price }),
         presets = MicSettings.Presets.Select(p => new { id = p.Id, name = p.Name }),
         programs = SoundNames.Programs, drums = SoundNames.Drums, families = new { melodic = Families.MelodicNames, drum = Families.DrumNames }, devices = DeviceLists(), phone = Phone.Info(),
-        screens = ScreenList(), cams = CameraInfo(), givers = Givers(),
+        screens = ScreenList(), cams = CameraInfo(), givers = Givers(), air = AirInfo(),
     };
 
     private object OptionInfo() => new

@@ -1,6 +1,6 @@
 import { connect, ask, tell, on, emit, report } from './host.js'
 import * as clock from './clock.js'
-import { S, main, screenId, h, fill, icon, ui, scene, sings, withBand, low, setUi, avatars, avatar, toast } from './core.js'
+import { S, main, screenId, onAir, h, fill, icon, ui, scene, sings, withBand, low, setUi, avatars, avatar, toast } from './core.js'
 import * as stage from './stage.js'
 import * as bar from './bar.js'
 import * as sheet from './sheet.js'
@@ -104,12 +104,13 @@ on('result', m => { S.result = m; S.ranking = m.top; if (phase === 'result') vie
 on('queue', m => { S.queue = m.queue; bar.queue(); songs.queue(); audienceView(); wall.draw() })
 on('library', m => { S.library = m.library; songs.library() })
 on('pads', m => { S.pads = m.pads })
-on('phone', m => { S.phone = m.phone; audienceView(); wall.draw() })
+on('phone', m => { S.phone = onAir ? {} : m.phone; audienceView(); wall.draw() })
 on('singers', m => { S.singers = m.singers; songs.singers() })
 on('devices', m => { S.devices = m.devices })
 on('ui', m => { S.ui = m.ui; applied(m.ui) })
 on('ui-changed', set => applied(set))
 on('screens', () => applied())
+on('air', () => { if (main) bar.state() })
 on('cams', () => { camerasChanged(); cams.draw() })
 cams.onchanged(() => { document.documentElement.toggleAttribute('data-low', low()); stage.parts(); band?.resize() })
 on('sheet', m => { bar.opened(m.name); wake(); stage.size() })
@@ -179,7 +180,7 @@ function loop(now) {
   before = now
   if (gaps.length === 40) { const g = gaps.splice(0).sort((a, b) => a - b)[12]; if (g > 2) hz = 1000 / g }
   const lively = S.state.playing || fx.busy() || now - awake < 3500
-  skip = Math.max(1, Math.round(hz / (lively ? 50 : 25)))
+  skip = Math.max(1, Math.round(hz / (lively && !onAir ? 50 : onAir ? 30 : 25)))
   if (++tick % skip) return
   const dt = Math.min(0.05, (now - moved) / 1000)
   moved = now
@@ -199,7 +200,7 @@ function loop(now) {
 async function start() {
   await connect()
   const m = await ask('init')
-  Object.assign(S, { version: m.version, build: m.build, license: m.license, xman: m.xman, update: m.update, library: m.library, state: m.state, song: m.song, result: m.result, queue: m.queue, options: m.options, singers: m.singers, pads: m.pads, ranking: m.ranking, gifts: m.gifts, presets: m.presets, programs: m.programs, drums: m.drums, families: m.families, devices: m.devices, phone: m.phone, ui: m.ui, screens: m.screens, own: m.screens.find(s => s.id === screenId)?.ui ?? {}, cams: m.cams, givers: m.givers, favourites: new Set(m.favourites) })
+  Object.assign(S, { version: m.version, build: m.build, license: m.license, xman: m.xman, update: m.update, library: m.library, state: m.state, song: m.song, result: m.result, queue: m.queue, options: m.options, singers: m.singers, pads: m.pads, ranking: m.ranking, gifts: m.gifts, presets: m.presets, programs: m.programs, drums: m.drums, families: m.families, devices: m.devices, phone: onAir ? {} : m.phone, ui: m.ui, screens: m.screens, own: m.screens.find(s => s.id === screenId)?.ui ?? {}, cams: m.cams, air: m.air, givers: m.givers, favourites: new Set(m.favourites) })
   await Promise.all(Array.from({ length: 8 }, (_, i) => new Promise(done => { const im = new Image(); im.onload = () => { avatars.add(i + 1); done() }; im.onerror = done; im.src = `img/avatars/${i + 1}.png` })))
   sheet.define('songs', 'เพลงและคิว', 'right', () => ({ body: songs.drawer, shown: () => songs.find() }), { width: '40rem' })
   root.replaceChildren(stage.root, result.root, songs.home, ...(main ? [sheet.root, bar.root] : [wall.sign, wall.root, audience, wall.foot]))
@@ -215,6 +216,7 @@ async function start() {
   showNews()
   if (main) { songs.find(); about.remind(); mic.check() }
   resize()
+  if (onAir) { document.documentElement.toggleAttribute('data-air', true); (await import('./air.js')).ready() }
   window.kx = { S, clock, stage, sheet, settings, tell, ask, fx }
 }
 on('reconnected', () => location.reload())

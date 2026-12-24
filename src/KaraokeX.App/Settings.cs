@@ -122,6 +122,28 @@ public sealed class CameraSetup
     public JsonObject Look { get; set; } = [];
 }
 
+/// <summary>One site that takes live video.</summary>
+public sealed class AirPlace
+{
+    /// <summary>youtube, facebook, tiktok or other.</summary>
+    public string Kind { get; set; } = "";
+    public bool On { get; set; }
+    /// <summary>Empty = the usual one of this site.</summary>
+    public string Server { get; set; } = "";
+    /// <summary>The stream key, locked by Windows for this user on this PC.</summary>
+    public string Key { get; set; } = "";
+}
+
+public sealed class AirSettings
+{
+    public bool Upright { get; set; }
+    /// <summary>sd, hd or fhd.</summary>
+    public string Quality { get; set; } = "hd";
+    /// <summary>The processor makes the video, and not the graphics card.</summary>
+    public bool Processor { get; set; }
+    public List<AirPlace> Places { get; set; } = [];
+}
+
 public sealed class Settings
 {
     /// <summary>Where the songs are, in the order they are read.</summary>
@@ -167,6 +189,7 @@ public sealed class Settings
     public bool PhoneSongs { get; set; } = true;
     public string PhoneToken { get; set; } = "";
 
+    public AirSettings Air { get; set; } = new();
     public List<ScreenSetup> Screens { get; set; } = [];
     public List<CameraSetup> Cameras { get; set; } = [];
     /// <summary>A phone that scans the camera code comes on stage at once, without asking here.</summary>
@@ -176,7 +199,9 @@ public sealed class Settings
     {
         Folders ??= []; Ui ??= []; Sound ??= new(); Sound.Repair(); Mic ??= new(); Profiles ??= []; Singers ??= [];
         foreach (var p in Profiles) { p.Sound ??= new(); p.Sound.Repair(); }
-        Screens ??= []; Cameras ??= [];
+        Screens ??= []; Cameras ??= []; Air ??= new(); Air.Places ??= []; Air.Quality ??= "hd";
+        Air.Places.RemoveAll(p => p?.Kind is not { Length: > 0 });
+        foreach (var p in Air.Places) { p.Server ??= ""; p.Key ??= ""; }
         Screens.RemoveAll(s => s?.Id is not { Length: > 0 }); Cameras.RemoveAll(c => c?.Id is not { Length: > 0 });
         foreach (var s in Screens) { s.Ui ??= []; s.Name ??= ""; }
         foreach (var c in Cameras) { c.Look ??= []; c.Name ??= ""; c.Device ??= ""; c.Label ??= ""; }

@@ -60,6 +60,11 @@ internal sealed class AudioEngine : IDisposable
     public MicInput Mic { get; } = new();
     public MicChain MicFx { get; } = new(Rate);
     public Recorder Recorder { get; } = new();
+    /// <summary>Set while a broadcast runs: it gets the same sound as the recorder.</summary>
+    public volatile Air.AirSound? Air;
+    private readonly float[] _airL = new float[4096], _airR = new float[4096];
+    private readonly Limiter _airLimiter = new(Rate);
+    private int _fill, _ahead;                  // samples that are still heard before the next one
 
     public volatile float MusicVolume = 1, MasterVolume = 1, EffectVolume = 0.8f;
     public volatile bool MicToSpeakers = true;
@@ -284,6 +289,7 @@ internal sealed class AudioEngine : IDisposable
         _deviceFrames = 0;
         _pieceCount = 0;
         var fill = Math.Min(s.BufferFrames, s.PeriodFrames * (Period >= 480 ? 3 : 2));
+        _fill = fill;
         Fill(s, fill);
         WasapiStream.Check("Start", s.Client.Start());
         State("on");
@@ -321,6 +327,7 @@ internal sealed class AudioEngine : IDisposable
         {
             var n = Math.Min(frames, _l.Length);
             WasapiStream.Check("GetBuffer", s.Render!.GetBuffer((uint)n, out var data));
+            _ahead = _fill - frames;
             Mix(_l.AsSpan(0, n), _r.AsSpan(0, n));
             var x = (float*)data;
             var ch = s.Channels;
@@ -349,7 +356,7 @@ internal sealed class AudioEngine : IDisposable
             var now = Now();
             if (milliseconds != Timeout.Infinite && now - start > milliseconds * 10_000L) return;
             var due = (now - start) * Rate / 10_000_000 + 960;
-            while (_deviceFrames < due) Mix(_l.AsSpan(0, 480), _r.AsSpan(0, 480));
+            while (_deviceFrames < due) { _ahead = (int)(_deviceFrames - due) + 960; Mix(_l.AsSpan(0, 480), _r.AsSpan(0, 480)); }
             Publish((now - start) * (double)Rate / 10_000_000, now);
             _reopen.WaitOne(8);
         }
@@ -379,9 +386,17 @@ internal sealed class AudioEngine : IDisposable
         var mic = _mic.AsSpan(0, n);
         if (Mic.Read(mic) | true) // the echo must ring out even after the microphone is switched off
             if (MicToSpeakers) MicFx.Process(mic, l, r);
+            else if (Air is not null) { l.CopyTo(_airL); r.CopyTo(_airR); MicFx.Process(mic, _airL.AsSpan(0, n), _airR.AsSpan(0, n)); }
 
         _limiter.Process(l, r);
         Recorder.Add(l, r);
+        if (Air is { } air)
+        {
+            // when the voice comes out of a mixing desk it is not in our speakers, but the people far away need it
+            var alone = !MicToSpeakers;
+            if (alone) _airLimiter.Process(_airL.AsSpan(0, n), _airR.AsSpan(0, n));
+            air.Add(alone ? _airL.AsSpan(0, n) : l, alone ? _airR.AsSpan(0, n) : r, Now() + _ahead * 10_000_000L / Rate + (long)(ExtraDelay * 1e7));
+        }
 
         var master = MasterVolume;
         var peak = _peak;
