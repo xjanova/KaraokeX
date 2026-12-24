@@ -33,6 +33,7 @@
 .line .gauge{flex:1}
 :is(.purse,.mission,.won,.same,.person,.earned) small{display:block;line-height:1.35}
 input:is([type=password],[type=number]){height:2.7rem;border-radius:var(--r-btn);border:var(--field-border);background:var(--field);color:var(--field-text);padding:0 .9rem;min-width:0;user-select:text;-webkit-user-select:text}
+input::-webkit-inner-spin-button{display:none}
 .coinfield img{width:2.6rem;height:2.6rem}
 .coinfield input{flex:1;font-size:1.4rem;font-weight:600}
 .whom>.muted{width:1.8rem}
@@ -66,7 +67,7 @@ input:is([type=password],[type=number]){height:2.7rem;border-radius:var(--r-btn)
 .wishes{display:grid;gap:.45rem}
 .wishes:empty{display:none}
 .logline{padding:.25rem 0}
-.shade.scan .body{align-items:center;text-align:center}
+.shade.scan .body{align-items:center;text-align:center;padding-bottom:.2rem}
 .scanbox{display:grid;justify-items:center;gap:.7rem}
 .scanbox .qr{width:17rem;height:17rem}
 

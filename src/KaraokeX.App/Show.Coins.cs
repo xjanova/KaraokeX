@@ -239,15 +239,18 @@ internal sealed partial class Show
     private Person Somebody(Caller c) => Who(c) ?? throw new UserError("ใส่ชื่อก่อนนะ");
 
     /// <param name="heard">Number of the last news this phone has shown.</param>
-    internal Task<object> PhoneState(Caller c, long heard) => OnShow(() =>
+    /// <param name="to">Whom the phone wants to give something, for example after scanning the code of that person.</param>
+    internal Task<object> PhoneState(Caller c, long heard, string to) => OnShow(() =>
     {
         var p = Who(c);
         var star = Star;
+        var near = Around().Where(x => x != p).Take(40).ToList();
+        if (_people.ById(to) is { } meant && meant != p && !near.Contains(meant)) near.Add(meant);
         return (object)new
         {
             coins = p?.Silver ?? _people.Rules.Welcome, ask = _people.Rules.Ask, asked = p is not null && _asks.Exists(w => w.Who == p),
             me = p is null ? null : new { id = p.Id, name = p.Name, avatar = p.Avatar, level = LevelInfo(p), rank = RankInfo(p), trophies = p.Won.Count, all = Trophies.All.Length },
-            to = Around().Where(x => x != p).Take(40).Select(x => new { id = x.Id, name = x.Name, avatar = x.Avatar, rank = x.Rank, stage = x == star }).ToList(),
+            to = near.Select(x => new { id = x.Id, name = x.Name, avatar = x.Avatar, rank = x.Rank, stage = x == star }).ToList(),
             news = p?.News.Where(n => n.No > heard).Select(n => new { no = n.No, what = n.What }).ToList() ?? [],
             gifts = Gifts.Select(g => new { id = g.Id, name = g.Name, price = g.Price }),
             show = PhoneView(c.Mark, star),
@@ -292,13 +295,14 @@ internal sealed partial class Show
     internal Task<object> PhoneLink(Caller c, string code, bool sure) => OnShow(() =>
     {
         if (_pair.Code.Length == 0 || code != _pair.Code || Now > _pair.Until || _people.ById(_pair.Person) is not { } p) throw new UserError("QR นี้หมดเวลาแล้ว ให้เจ้าของเครื่องเปิดอันใหม่ให้นะ");
-        if (!sure) return (object)new { name = p.Name, avatar = p.Avatar };
-        _pair = ("", "", 0);
         var old = _people.ByPhone(c.Mark);
+        // what this phone has earned until now comes along, unless it belongs to another name of the house
+        var joins = old is not null && old != p && !Listed(old) && old.Phones.Count == 1 && old != Star;
+        if (!sure) return (object)new { name = p.Name, avatar = p.Avatar, joins = joins ? old!.Name : "" };
+        _pair = ("", "", 0);
         if (old != p)
         {
-            // what this phone has earned until now comes along, unless it belongs to another name of the house
-            if (old is not null && !Listed(old) && old.Phones.Count == 1 && old != Star) Unite(old, p);
+            if (joins) Unite(old!, p);
             else { old?.Phones.Remove(c.Mark); p.Phones.Add(c.Mark); TouchPeople(); }
             SendPerson(p);
             Send(new { type = "paired", person = p.Id });

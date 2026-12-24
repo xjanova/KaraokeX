@@ -28,7 +28,7 @@ export async function asHost(cmd, args) {
 function amount(title, note, first, yes, take) {
   return new Promise(done => {
     let n = 0
-    const field = h('input', { type: 'number', min: '1', max: '1000000', step: '50', inputmode: 'numeric', 'aria-label': 'จำนวนเหรียญ', value: String(first), autofocus: true })
+    const field = h('input', { type: 'number', min: '1', max: '1000000', inputmode: 'numeric', 'aria-label': 'จำนวนเหรียญ', value: String(first), autofocus: true })
     const go = sign => { n = Math.max(0, Math.min(1e6, Math.round(+field.value || 0))) * sign; if (n) d.close(); else { toast('ใส่จำนวนเหรียญก่อนนะคะ', 'error'); field.focus() } }
     field.addEventListener('keydown', e => { if (e.key === 'Enter') go(1) })
     const d = dialog(title, [note, h('div.row.coinfield', h('img', { src: 'img/coins/silver.webp', alt: '' }), field), h('div.wraprow', [100, 300, 500, 1000, 5000].map(v => button(count(v), null, () => { field.value = v; field.focus() }, 'small'))),
@@ -63,7 +63,7 @@ async function setPin() {
   const pin = secret('รหัสใหม่ อย่างน้อย 4 ตัว'), again = secret('ใส่อีกครั้ง')
   const go = async () => {
     if (pin.value !== again.value) { toast('รหัสสองช่องไม่เหมือนกัน', 'error'); again.select(); return }
-    if (!pin.value.trim()) { pin.focus(); return }
+    if (!pin.value.trim()) { toast('ใส่รหัสใหม่ก่อนนะคะ', 'error'); pin.focus(); return }
     if (await asHost('coins.pin', { pin: pin.value })) { d.close(); toast('ตั้งรหัสแล้ว') }
   }
   again.addEventListener('keydown', e => { if (e.key === 'Enter') go() })

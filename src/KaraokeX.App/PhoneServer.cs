@@ -23,6 +23,12 @@ internal sealed class PhoneServer(Show show) : LanServer(show, 5805, 4096)
                 OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = folder == "phone" ? "no-cache" : "public, max-age=86400" });
         }
 
+        // the page draws its own QR codes; nothing else of that folder is its business
+        app.MapGet("/vendor/qrcode.mjs", (HttpContext http) =>
+        {
+            http.Response.Headers.CacheControl = "no-cache";
+            return Results.File(Path.Combine(Show.Options.Web, "vendor", "qrcode.mjs"), "text/javascript; charset=utf-8");
+        });
         app.MapGet("/k/{token}/", (string token, HttpContext http) =>
         {
             if (!Known(token)) return Results.NotFound();
@@ -30,7 +36,7 @@ internal sealed class PhoneServer(Show show) : LanServer(show, 5805, 4096)
             return Results.File(Path.Combine(Show.Options.Web, "phone", "index.html"), "text/html; charset=utf-8");
         });
         app.MapPost("/k/{token}/state", async (string token, Hello m, HttpContext http) =>
-            !Known(token) ? Results.NotFound() : Results.Json(await Show.PhoneState(Who(http, m.Guest, m.Name, m.Avatar, m.Renamed), m.Heard), Json.Options));
+            !Known(token) ? Results.NotFound() : Results.Json(await Show.PhoneState(Who(http, m.Guest, m.Name, m.Avatar, m.Renamed), m.Heard, Short(m.To, 40)), Json.Options));
         app.MapPost("/k/{token}/gift", async (string token, GiftOrder m, HttpContext http) =>
             !Known(token) ? Results.NotFound() : Results.Json(new { coins = await Show.PhoneGift(Who(http, m.Guest, m.Name, m.Avatar), Short(m.Gift, 20), m.Count, Short(m.To, 40), Short(m.Order, 40)) }, Json.Options));
         app.MapPost("/k/{token}/ask", async (string token, Wish m, HttpContext http) =>
@@ -59,7 +65,7 @@ internal sealed class PhoneServer(Show show) : LanServer(show, 5805, 4096)
         });
     }
 
-    private sealed record Hello(string? Guest, string? Name, int Avatar, bool Renamed, long Heard);
+    private sealed record Hello(string? Guest, string? Name, int Avatar, bool Renamed, long Heard, string? To);
     private sealed record GiftOrder(string? Guest, string? Name, int Avatar, string? Gift, int Count, string? To, string? Order);
     private sealed record Wish(string? Guest, string? Name, int Avatar, int Coins);
     private sealed record Link(string? Guest, string? Name, int Avatar, string? Code, bool Sure);
