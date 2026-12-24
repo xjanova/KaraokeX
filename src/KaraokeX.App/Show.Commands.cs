@@ -323,6 +323,7 @@ internal sealed partial class Show
         ["cam.remove"] = (_, a) => { RemoveCamera(a.Text("cam", 40)); return null; },
         ["cam.fault"] = (_, a) => { CameraFault(a.Text("cam", 40), a.Text("text", 200)); return null; },
         ["cam.pair"] = (_, a) => PairCameras(a),
+        ["cam.awake"] = (_, _) => { Relay.Wake(); return null; },
         ["cam.link"] = (c, a) => { CameraLink(c, a); return null; },
         ["cam.picture"] = (_, _) => PickPicture("เลือกรูปฉากหลัง", "behind"),
         ["cam.privacy"] = (_, _) => { Shell?.OpenCameraPrivacy(); return null; },

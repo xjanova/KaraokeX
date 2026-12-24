@@ -51,15 +51,14 @@ internal sealed class CameraServer(Show show) : LanServer(show, 5825, 200_000)
 
     private readonly ConcurrentDictionary<string, Line> _lines = new();
 
-    public object Info() => new { on = Url is not null, url = Url, problem = Problem };
-
     protected override string Policy => "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src 'self' blob: mediastream:";
     // LINE opens links in its own browser, which has no camera; this asks it for the real one
     protected override string PageAddress(string host, string token) => $"https://{host}/c/{token}/?openExternalBrowser=1";
     protected override X509Certificate2 Certificate() => HomeCertificate.Get(Show.Options.Data, Addresses());
 
     /// <summary>Something for one phone.</summary>
-    public void Say(string mark, string text) { if (_lines.TryGetValue(mark, out var l)) l.Add(text); }
+    /// <returns>False when the phone did not come this way.</returns>
+    public bool Say(string mark, string text) { if (!_lines.TryGetValue(mark, out var l)) return false; l.Add(text); return true; }
 
     /// <summary>Milliseconds since the phone was last heard; a phone that nobody knows was never heard.</summary>
     public long Silence(string mark) => _lines.TryGetValue(mark, out var l) ? Environment.TickCount64 - Volatile.Read(ref l.Seen) : long.MaxValue;

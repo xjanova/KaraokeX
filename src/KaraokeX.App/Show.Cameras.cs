@@ -22,19 +22,31 @@ internal sealed partial class Show
     private readonly Dictionary<string, string> _cameraFaults = [];
     private long _camerasAt = long.MaxValue;
     private string _cameraToken = "";
+    /// <summary>The owner wants the code of this PC, though the site offers one.</summary>
+    private bool _cameraHome;
+    /// <summary>Phones the owner has taken off. One that only wakes up does not come back by itself; somebody has to open the camera again.</summary>
+    private readonly HashSet<string> _sentAway = [];
 
     private static bool IsPhone(string id) => id.StartsWith("tel-", StringComparison.Ordinal);
     private CameraSetup CameraOf(string id) => _set.Cameras.Find(c => c.Id == id) ?? throw new UserError("ไม่พบกล้องนี้แล้ว");
 
     private object CameraInfo() => new
     {
-        pair = Cameras.Info(), atOnce = _set.CameraAtOnce,
+        pair = PairInfo(), atOnce = _set.CameraAtOnce,
         list = _set.Cameras.Select(c =>
         {
             var phone = _phoneCameras.GetValueOrDefault(c.Id);
-            return new { id = c.Id, name = c.Name, phone = IsPhone(c.Id), device = c.Device, label = c.Label, on = c.On, look = c.Look, live = phone?.Live ?? !IsPhone(c.Id), came = phone?.Came ?? 0, width = phone?.Width ?? 0, height = phone?.Height ?? 0, fault = _cameraFaults.GetValueOrDefault(c.Id, "") };
+            return new { id = c.Id, name = c.Name, phone = IsPhone(c.Id), device = c.Device, label = c.Label, on = c.On, look = c.Look, live = phone?.Live ?? !IsPhone(c.Id), came = phone?.Came ?? 0, web = IsPhone(c.Id) && Relay.Knows(c.Id[4..]), width = phone?.Width ?? 0, height = phone?.Height ?? 0, fault = _cameraFaults.GetValueOrDefault(c.Id, "") };
         }).ToList(),
     };
+
+    /// <summary>The code to scan: the one of the site, which brings no warning, or the one of this PC.</summary>
+    private object PairInfo()
+    {
+        var site = Relay.Url is not null && (!_cameraHome || Cameras.Url is null);
+        var url = site ? Relay.Url : Cameras.Url;
+        return new { on = url is not null, url, site, lost = site && Relay.Lost, offered = Relay.Offered, problem = site ? "" : Cameras.Problem };
+    }
 
     private void SendCameras() => Send(new { type = "cams", cams = CameraInfo() });
 
@@ -81,7 +93,7 @@ internal sealed partial class Show
         if (_set.Cameras.RemoveAll(c => c.Id == id) == 0) return;
         _cameraFaults.Remove(id);
         // one that has left by itself needs no goodbye: it would hear it at its next visit
-        if (IsPhone(id) && _phoneCameras.Remove(id, out var phone) && !phone.Left) TellPhone(id, new { t = "end" });
+        if (IsPhone(id) && _phoneCameras.Remove(id, out var phone) && !phone.Left) { _sentAway.Add(id); TellPhone(id, new { t = "end" }); }
         Touch();
         SendCameras();
     }
@@ -100,16 +112,33 @@ internal sealed partial class Show
     {
         var on = a.Bool("on", true);
         // a new code each time the program starts: who was here last week cannot come on stage from the street
-        if (_cameraToken.Length == 0 || a.Bool("renew", false)) _cameraToken = LanServer.NewToken();
+        var renew = a.Bool("renew", false);
+        if (_cameraToken.Length == 0 || renew) _cameraToken = LanServer.NewToken();
+        if (a.Has("home")) _cameraHome = a.Bool("home", false);
         if (!on) foreach (var id in _phoneCameras.Keys.ToList()) RemoveCamera(id);
-        var token = _cameraToken;
+        // whoever came with an old code is out, on whichever way
+        else if (renew) foreach (var p in _phoneCameras.Values) { p.Live = false; p.Left = true; p.Came++; }
+        var (token, home) = (_cameraToken, _cameraHome);
         return Task.Run<object?>(async () =>
         {
-            if (on) await Cameras.Start(token);
-            else { await Task.Delay(400); await Cameras.Stop(); } // the phones should still hear that it is over
-            return await OnShow(() => { SendCameras(); return (object?)Cameras.Info(); });
+            if (!on) { await Relay.Stop(); await Task.Delay(400); await Cameras.Stop(); } // the phones should still hear that it is over
+            else if (home) { if (renew) await Relay.Stop(); await Cameras.Start(token); }
+            // while both ways are open, both get a new code
+            else if (!await Relay.Start(renew) || renew && Cameras.Url is not null) await Cameras.Start(token);
+            return await OnShow(() => { SendCameras(); return (object?)PairInfo(); });
         });
     }
+
+    /// <summary>The site answers again, or no more; called from the relay's threads.</summary>
+    internal void CameraRoomChanged() => Post(SendCameras);
+
+    /// <summary>The code of the site is not valid any more: another one takes its place, from the site or from this PC.</summary>
+    internal void CameraRoomGone(bool again) => Post(() =>
+    {
+        if (!again) _cameraHome = true;
+        var (token, home) = (_cameraToken, _cameraHome);
+        Task.Run(async () => { if (home || !await Relay.Start(false)) await Cameras.Start(token); Post(SendCameras); });
+    });
 
     private long _told;
 
@@ -121,7 +150,8 @@ internal sealed partial class Show
     {
         var m = JsonSerializer.SerializeToNode(data, Json.Options)!.AsObject();
         m["n"] = _told = Math.Max(_told + 1, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-        Cameras.Say(camera[4..], m.ToJsonString(Json.Options));
+        var (mark, text) = (camera[4..], m.ToJsonString(Json.Options));
+        if (!Cameras.Say(mark, text)) Relay.Say(mark, text);
     }
 
     /// <summary>A phone said something; called from the web server's threads.</summary>
@@ -154,6 +184,11 @@ internal sealed partial class Show
 
     private void PhoneCameraCame(string id, Args a)
     {
+        // "back": nobody pressed anything, the phone speaks up again after a sleep or a time without the internet
+        if (!a.Bool("back", false)) _sentAway.Remove(id);
+        else if (_sentAway.Contains(id)) { TellPhone(id, new { t = "end" }); return; }
+        // only the letters had stopped, not its picture
+        else if (a.Bool("still", false) && _phoneCameras.TryGetValue(id, out var known) && known.Live) { TellPhone(id, new { t = "air", on = CameraOf(id).On }); return; }
         if (_phoneCameras.Count(p => p.Key != id && p.Value.Live) >= MaxPhones) { TellPhone(id, new { t = "full" }); return; }
         if (!_phoneCameras.TryGetValue(id, out var phone)) _phoneCameras[id] = phone = new PhoneCamera();
         var c = _set.Cameras.Find(x => x.Id == id);
@@ -201,7 +236,7 @@ internal sealed partial class Show
         var changed = false;
         foreach (var (id, p) in _phoneCameras)
         {
-            var live = Cameras.Silence(id[4..]) < 24_000;
+            var live = Cameras.Silence(id[4..]) < 24_000 || Relay.Silence(id[4..]) < 30_000;
             if (p.Live && !live) { p.Live = false; changed = true; }
         }
         if (changed) SendCameras();

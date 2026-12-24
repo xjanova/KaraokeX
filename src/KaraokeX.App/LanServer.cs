@@ -28,7 +28,7 @@ internal abstract class LanServer(Show show, int firstPort, int maxBody) : IDisp
     private int _port;
 
     public string? Url { get; private set; }
-    protected string Problem { get; private set; } = "";
+    public string Problem { get; private set; } = "";
 
     public static string NewToken() => RandomNumberGenerator.GetString("abcdefghjkmnpqrstuvwxyz23456789", 14);
 

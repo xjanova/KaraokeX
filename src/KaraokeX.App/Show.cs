@@ -54,6 +54,7 @@ internal sealed partial class Show : IDisposable
     public IShell? Shell { get; set; }
     public PhoneServer Phone { get; }
     public CameraServer Cameras { get; }
+    public CameraRelay Relay { get; }
 
     private readonly SoundSetup _fonts = new();
     private readonly Devices _devices = new();
@@ -118,6 +119,7 @@ internal sealed partial class Show : IDisposable
         });
         Phone = new PhoneServer(this);
         Cameras = new CameraServer(this);
+        Relay = new CameraRelay(this, _site);
         LoadXman();
 
         foreach (var q in _memory.Queue) { q.Uid = ++_uid; _queue.Add(q); }
@@ -389,6 +391,7 @@ internal sealed partial class Show : IDisposable
         _finder?.Dispose();
         Phone.Dispose();
         Cameras.Dispose();
+        Relay.Dispose();
         _jobs.CompleteAdding();
         if (_thread.IsAlive) _thread.Join(2000);
         Engine.Recorder.Stop();
