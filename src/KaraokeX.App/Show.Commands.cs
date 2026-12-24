@@ -44,6 +44,16 @@ internal sealed partial class Show
             QueueChanged();
             return null;
         },
+        // songs of XMAN Studio
+        ["xman.refresh"] = (_, _) => { AskXman(true); return null; },
+        ["xman.book"] = (_, a) => new { uid = Enqueue(VideoItem(a.Int("song", 0)), a.Text("singer"), a.Bool("next", false)).Uid },
+        ["xman.sing"] = (_, a) => { var item = Enqueue(VideoItem(a.Int("song", 0)), a.Text("singer"), true); _queue.Remove(item); QueueChanged(); Play(item); return null; },
+        ["xman.get"] = (_, a) => GetSong(a.Int("song", 0)),
+        ["banner.open"] = (_, a) => OpenBanner(a.Int("banner", 0)),
+        ["video.ready"] = (_, a) => FilmReady(a),
+        ["video.state"] = (_, a) => FilmMoved(a),
+        ["video.ended"] = (_, a) => { if (FilmOf(a) is not null) Finish(); return null; },
+        ["video.failed"] = (_, a) => { if (FilmOf(a) is null) return null; Log.Write("video: " + a.Text("code", 60)); FilmFailed(a.Text("text", 200) is { Length: > 0 } t ? t : "วีดีโอเปิดไม่ขึ้น ลองใหม่อีกครั้งนะคะ"); return null; },
         ["queue.clear"] = (_, _) => { _queue.Clear(); QueueChanged(); return null; },
 
         // the song on stage
@@ -244,6 +254,7 @@ internal sealed partial class Show
             _set.LevelSongs = a.Bool("levelSongs", _set.LevelSongs);
             _set.CheckLibrary = a.Bool("checkLibrary", _set.CheckLibrary);
             _set.CheckUpdates = a.Bool("checkUpdates", _set.CheckUpdates);
+            if (a.Bool("news", _set.News) is var news && news != _set.News) { _set.News = news; _xmanAt = Now; SendXman(); }
             _set.SafeBuffer = a.Bool("safeBuffer", _set.SafeBuffer);
             _set.SpeakerDelay = Math.Clamp(a.Float("speakerDelay", _set.SpeakerDelay), 0, 1);
             _set.PhoneSongs = a.Bool("phoneSongs", _set.PhoneSongs);
@@ -276,6 +287,10 @@ internal sealed partial class Show
         ["memory"] = (_, _) => Options.DevPort > 0 ? new { before = GC.GetTotalMemory(false) >> 20, after = GC.GetTotalMemory(true) >> 20, committed = GC.GetGCMemoryInfo().TotalCommittedBytes >> 20, gen2 = GC.CollectionCount(2) } : null,
         // the free key and new versions
         ["license.set"] = (_, a) => Register(a),
+        ["join"] = (_, _) => Join(),
+        ["join.page"] = (_, _) => { if (_joinPage.Length > 0) Shell?.OpenPage(_joinPage); return null; },
+        ["join.move"] = (_, _) => _joinKey.Length > 0 ? Register(_joinKey, true) : throw new UserError("หมดเวลาแล้ว กดเชื่อมบัญชีใหม่อีกครั้งนะคะ"),
+        ["join.stop"] = (_, _) => { _joining?.Cancel(); return null; },
         ["license.page"] = (_, _) => { Shell?.OpenPage(Site.Page + "#free-license"); return null; },
         ["product.page"] = (_, _) => { Shell?.OpenPage(Site.Page); return null; },
         ["update.check"] = (_, _) => CheckUpdate(),
@@ -287,7 +302,7 @@ internal sealed partial class Show
 
     private object Init() => new
     {
-        version = About.Version, build = About.Build, license = LicenseInfo(), update = UpdateState(), library = LibraryInfo(), state = StateMessage(), song = _songMessage, result = _phase is "result" or "listening" ? _result : null,
+        version = About.Version, build = About.Build, license = LicenseInfo(), xman = XmanInfo(), update = UpdateState(), library = LibraryInfo(), state = StateMessage(), song = _songMessage, result = _phase is "result" or "listening" ? _result : null,
         queue = _queue, ui = _set.Ui, options = OptionInfo(), singers = Singers(), pads = PadList(), ranking = Ranking(_memory.Tonight(5), null), favourites = _memory.Favourites,
         gifts = Gifts.Select(g => new { id = g.Id, name = g.Name, price = g.Price }),
         presets = MicSettings.Presets.Select(p => new { id = p.Id, name = p.Name }),
@@ -296,7 +311,7 @@ internal sealed partial class Show
 
     private object OptionInfo() => new
     {
-        autoNext = _set.AutoNext, record = _set.Record, announce = _set.Announce, levelSongs = _set.LevelSongs, checkLibrary = _set.CheckLibrary, checkUpdates = _set.CheckUpdates, safeBuffer = _set.SafeBuffer,
+        autoNext = _set.AutoNext, record = _set.Record, announce = _set.Announce, levelSongs = _set.LevelSongs, checkLibrary = _set.CheckLibrary, checkUpdates = _set.CheckUpdates, news = _set.News, safeBuffer = _set.SafeBuffer,
         speakerDelay = _set.SpeakerDelay, speaker = _set.Speaker, micDevice = _set.MicDevice, phoneSongs = _set.PhoneSongs,
     };
 

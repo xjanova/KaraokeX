@@ -133,6 +133,8 @@ public sealed class Settings
     public bool LevelSongs { get; set; } = true;
     public bool CheckLibrary { get; set; } = true;
     public bool CheckUpdates { get; set; } = true;
+    /// <summary>Show news and new songs of XMAN Studio, asked for once an hour.</summary>
+    public bool News { get; set; } = true;
 
     public bool PhoneSongs { get; set; } = true;
     public string PhoneToken { get; set; } = "";

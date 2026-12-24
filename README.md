@@ -4,9 +4,9 @@
 
 ร้องเพลงจากไฟล์คาราโอเกะที่คุณมีอยู่แล้ว ภาพสวย เสียงดี ให้คะแนนจากเสียงร้องจริง และให้คนในงานส่งของขวัญเข้าจอจากมือถือได้
 
-**[ดาวน์โหลดและดูรายละเอียดที่ XMAN Studio](https://xman4289.com/products/karaokex)** · ใช้ฟรีทุกความสามารถ · Windows 10/11 (64-bit)
+**[ดาวน์โหลดและดูรายละเอียดที่ XMAN Studio](https://xman4289.com/products/karaokex)** · ใช้ฟรี · Windows 10/11 (64-bit)
 
-> **โปรแกรมไม่มีเพลงแถมมาให้** ใช้กับไฟล์เพลงที่คุณมีสิทธิ์ใช้เท่านั้น มีเพลงตัวอย่างสั้น ๆ ที่แต่งขึ้นเองหนึ่งเพลงให้ลองระบบ
+> **โปรแกรมไม่มีเพลงแถมมาให้** ใช้กับไฟล์เพลงที่คุณมีสิทธิ์ใช้เท่านั้น มีเพลงตัวอย่างสั้น ๆ ที่แต่งขึ้นเองหนึ่งเพลงให้ลองระบบ ส่วนคาราโอเกะแบบวีดีโอของค่าย Metal-X เล่นผ่านอินเทอร์เน็ตเมื่อมีไลเซนส์ฟรี
 
 ## ความสามารถ
 
@@ -24,6 +24,12 @@
 นอกจากนี้ยังปรับคีย์และจังหวะได้ อัดเสียงที่ร้องเก็บเป็น MP3/WAV เปิดเนื้อเพลงบนจอที่สอง และจองเพลงจากมือถือ (เครื่องกับมือถือต้องอยู่ Wi‑Fi เดียวกัน)
 
 <p align="center"><img src="docs/img/phone.jpg" alt="หน้าส่งของขวัญและจองเพลงบนมือถือ" width="280"></p>
+
+## เพลงจาก XMAN
+
+- **คาราโอเกะแบบวีดีโอของค่าย Metal-X** ร้องฟรีเมื่อมีไลเซนส์ฟรี ใช้ไมค์และเอคโค่ของโปรแกรมได้ตามปกติ วีดีโอไม่มีข้อมูลโน้ต จึงไม่มีคะแนนและปรับคีย์ไม่ได้ เสียงดนตรีของวีดีโอออกที่ลำโพงหลักของ Windows
+- **ข่าวและเพลงใหม่** ขึ้นที่หน้าแรกเอง เก็บไว้ในเครื่องจึงเปิดดูได้ตอนไม่มีอินเทอร์เน็ต ปิดได้ที่ ตั้งค่า › เกี่ยวกับ
+- **แพ็กค่ายเพลงอื่น** ยังไม่เปิดขาย แสดงให้ดูก่อนเท่านั้น
 
 ## ไฟล์เพลงที่รองรับ
 
@@ -43,9 +49,14 @@
 2. ถ้า Windows เตือนว่าไม่รู้จักผู้เผยแพร่ เป็นเพราะไฟล์ยังไม่ได้ลงลายเซ็นดิจิทัล ตรวจไฟล์ได้กับ `SHA256SUMS.txt` ในหน้า Releases
 3. กด **ลองเพลงตัวอย่าง** หรือเพิ่มเพลงของคุณ
 
-**ไลเซนส์ฟรี:** โปรแกรมใช้ได้ครบโดยไม่ต้องมีคีย์ กดแชร์ที่หน้าเว็บเพื่อรับคีย์ฟรี แล้วหน้าต่างเชิญแชร์ตอนเปิดโปรแกรมจะไม่ขึ้นอีก
+**ไลเซนส์ฟรี:** ร้องจากไฟล์ของคุณเองได้ครบทุกอย่างโดยไม่ต้องมีไลเซนส์ ถ้ากดแชร์ที่หน้าเว็บ มีบัญชี XMAN แล้วเชื่อมกับโปรแกรม จะได้เพิ่มฟรีตลอดชีพ
 
-**ความเป็นส่วนตัว:** เพลงและเสียงร้องอยู่ในเครื่องเท่านั้น โปรแกรมติดต่อเว็บ XMAN Studio แค่ตอนตรวจเวอร์ชันใหม่ (ปิดได้) กับตอนลงทะเบียน ซึ่งส่งคีย์ รหัสเครื่องที่แปลงแล้ว และเลขเวอร์ชัน
+- คาราโอเกะแบบวีดีโอของค่าย Metal-X
+- อัปเดตเวอร์ชันใหม่ในคลิกเดียวจากในโปรแกรม (ตัวติดตั้งที่หน้าเว็บโหลดได้ทุกคน)
+
+1 บัญชีใช้ได้ทีละ 1 เครื่อง ย้ายเครื่องได้
+
+**ความเป็นส่วนตัว:** เพลงและเสียงร้องอยู่ในเครื่องเท่านั้น โปรแกรมติดต่อเว็บ XMAN Studio ตอนตรวจเวอร์ชันใหม่และโหลดข่าว (ปิดได้ทั้งคู่) กับตอนใช้ไลเซนส์และเปิดเพลงจาก XMAN ซึ่งส่งคีย์ รหัสเครื่องที่แปลงแล้ว และเลขเวอร์ชัน วีดีโอบางเพลงเล่นผ่านตัวเล่นของ YouTube ซึ่งเป็นไปตามนโยบายของ YouTube
 
 ## Build จากโค้ด
 
@@ -65,7 +76,7 @@ powershell -ExecutionPolicy Bypass -File tools/release.ps1 -Build 20261223.1
 
 ## English
 
-KaraokeX is a free karaoke player for Windows 10/11 (64-bit). It plays the karaoke files you already have (EMK, NCN, KAR/MIDI, zip), with a built-in SoundFont synthesizer, clear Thai lyrics, a 3D band that plays the real notes, guitar chords and tabs, microphone effects, pitch-based scoring, and gifts and song requests from phones. **No songs are included**; use files you have the right to use. The interface is in Thai. Free to use and share, not to be sold or rebranded: see [LICENSE.txt](LICENSE.txt).
+KaraokeX is a free karaoke player for Windows 10/11 (64-bit). It plays the karaoke files you already have (EMK, NCN, KAR/MIDI, zip), with a built-in SoundFont synthesizer, clear Thai lyrics, a 3D band that plays the real notes, guitar chords and tabs, microphone effects, pitch-based scoring, and gifts and song requests from phones. **No songs are included**; use files you have the right to use. A free licence (share + XMAN account) adds streamed Metal-X video karaoke and one-click updates. The interface is in Thai. Free to use and share, not to be sold or rebranded: see [LICENSE.txt](LICENSE.txt).
 
 ## สัญญาอนุญาตและเครดิต
 

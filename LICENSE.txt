@@ -9,6 +9,7 @@ Copyright (c) 2026 XMAN Studio
 5. โปรแกรมไม่มีเพลงให้ ผู้ใช้ต้องมีสิทธิ์ในไฟล์เพลงที่นำมาใช้เอง
 6. โปรแกรมให้มา "ตามสภาพ" ไม่มีการรับประกัน ผู้พัฒนาไม่รับผิดชอบต่อความเสียหายจากการใช้งาน
 7. ส่วนประกอบของผู้อื่นเป็นไปตามสัญญาของเจ้าของ ดู THIRD-PARTY-NOTICES.txt
+8. เพลงและวีดีโอที่เปิดจากเว็บ XMAN Studio ใช้ร้องผ่านโปรแกรมนี้เมื่อมีไลเซนส์ฟรี (1 บัญชีใช้ได้ทีละ 1 เครื่อง) ห้ามคัดลอก แจกต่อ หรือหลีกเลี่ยงการตรวจสิทธิ์
 
 [English]
 1. You may use this program free of charge, for any length of time and on any number of PCs, at home,
@@ -20,3 +21,5 @@ Copyright (c) 2026 XMAN Studio
 6. The program is provided "as is", without warranty of any kind. The authors are not liable for any damage
    that comes from using it.
 7. Parts made by others are covered by their own licences; see THIRD-PARTY-NOTICES.txt.
+8. Songs and videos opened from the XMAN Studio site may be sung through this program with the free licence
+   (one account, one PC at a time). You may not copy them, pass them on, or get around the licence check.

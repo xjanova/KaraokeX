@@ -28,6 +28,7 @@ export function show(r) {
     r.top.length ? r.top.map(p => h('div.rank.card', { class: p.me ? 'pick' : '' }, h('span.medalno', { class: 'm' + p.rank }, p.rank), avatar(p.singer, 0), h('div.grow', h('div.clip', p.singer || 'ไม่ระบุชื่อ'), h('small.clip.muted', p.title)), h('b.num', p.total))) : h('p.muted', 'ยังไม่มีคะแนนวันนี้'),
     kept.length ? h('div.got', kept.map(g => h('div', giftImage(g.id), h('span.num', `×${g.count}`)))) : null)
   const middle = r.sang ? h('div.middle', medal, h('div.ribbon', h('span', r.word)), h('div.what', h('b.clip', r.title), h('span.clip', [r.artist, r.singer && `ร้องโดย ${r.singer}`].filter(Boolean).join(' · ')))) :
+    r.video ? h('div.middle', h('section.panel.crest.quiet', icon('star'), h('h2', 'ร้องจบแล้ว'), h('p', r.title), h('p.muted', 'คาราโอเกะแบบวีดีโอไม่มีโน้ตในไฟล์ จึงไม่มีคะแนน'))) :
     h('div.middle', h('section.panel.crest.quiet', icon('micoff'), h('h2', 'จบเพลงแล้ว'), h('p', 'ไม่ได้ยินเสียงร้องจากไมค์ เพลงนี้เลยไม่มีคะแนน'), main && button('ตรวจไมค์', 'mic', () => sheet.open('sound'))))
   const again = button('ร้องอีกครั้ง', 'repeat', () => tell('again'), 'big'), listen = r.recording && button('ฟังเสียงที่ร้อง', 'phones', () => tell('listen'), 'big')
   seconds = r.seconds

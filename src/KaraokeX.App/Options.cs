@@ -12,6 +12,8 @@ internal sealed record Options
     public int DevPort { get; init; }
     /// <summary>Another site for tests; only heard together with the test port.</summary>
     public string Site { get; init; } = App.Site.Home;
+    /// <summary>File with the public key of that other site.</summary>
+    public string? SiteKey { get; init; }
     public bool NoDevice { get; init; }
     public bool Headless { get; init; }
     public bool Silent { get; init; }
@@ -33,6 +35,7 @@ internal sealed record Options
                 "--web" => o with { Web = Path.GetFullPath(Next()) },
                 "--dev" => o with { DevPort = int.TryParse(Next(), out var p) ? p : 0 },
                 "--site" => o with { Site = Next() },
+                "--site-key" => o with { SiteKey = Next() },
                 "--no-device" => o with { NoDevice = true },
                 "--headless" => o with { Headless = true },
                 "--silent" => o with { Silent = true },
@@ -40,6 +43,6 @@ internal sealed record Options
                 _ => o,
             };
         }
-        return o.DevPort > 0 ? o : o with { Site = App.Site.Home };
+        return o.DevPort > 0 ? o : o with { Site = App.Site.Home, SiteKey = null };
     }
 }

@@ -15,13 +15,15 @@ public sealed class LicenseFile
     public string Key { get; set; } = "";
     public DateTime Since { get; set; }
     public DateTime Checked { get; set; }
+    /// <summary>What the key opens, signed by the site; see <see cref="Rights"/>.</summary>
+    public string Permit { get; set; } = "";
 }
 
 internal enum KeyAnswer { Yes, No, OtherPc, Unknown }
 
 internal sealed record UpdateInfo(string Version, string Url, string Notes, string Sha256, long Size);
 
-/// <summary>Talks to the XMAN Studio site: registers the free key and asks for new versions.</summary>
+/// <summary>Talks to the XMAN Studio site: the free key and new versions here, news and songs in Content.cs.</summary>
 internal sealed partial class Site : IDisposable
 {
     public const string Home = "https://xman4289.com/";
@@ -128,17 +130,19 @@ internal sealed partial class Site : IDisposable
         return target;
     }
 
-    private async Task<(int Status, JsonElement? Answer)> Post(string path, Dictionary<string, string> body)
+    private Task<(int Status, JsonElement? Answer)> Post(string path, Dictionary<string, string> body) => PostTo(Api(path), body);
+
+    private async Task<(int Status, JsonElement? Answer)> PostTo(Uri to, Dictionary<string, string> body)
     {
         using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(20));
         try
         {
-            using var r = await _http.PostAsJsonAsync(Api(path), body, stop.Token);
+            using var r = await _http.PostAsJsonAsync(to, body, stop.Token);
             if ((int)r.StatusCode is 429 or >= 500 || r.Content.Headers.ContentType?.MediaType != "application/json") return ((int)r.StatusCode, null);
             var a = await r.Content.ReadFromJsonAsync<JsonElement>(stop.Token);
             return ((int)r.StatusCode, a.ValueKind == JsonValueKind.Object ? a : null);
         }
-        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or IOException or NotSupportedException) { Log.Write($"site {path}: {e.Message}"); return (0, null); }
+        catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or IOException or NotSupportedException) { Log.Write($"site {to.AbsolutePath}: {e.Message}"); return (0, null); }
     }
 
     private static bool Flag(JsonElement a, string name) => a.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.True;

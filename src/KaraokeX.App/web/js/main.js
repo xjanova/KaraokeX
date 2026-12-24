@@ -14,6 +14,8 @@ import './sound.js'
 import * as settings from './settings.js'
 import * as library from './library.js'
 import * as about from './about.js'
+import { newsBox, news as showNews } from './xman.js'
+import * as video from './video.js'
 
 const root = document.getElementById('app')
 addEventListener('error', e => report('error', e.error ?? e.message))
@@ -37,12 +39,13 @@ async function useBand() {
 }
 
 // ---------------------------------------------------------------- views
-const audience = h('div.audience', { hidden: true })
+const audience = h('div.audience', { hidden: true }), news = main ? null : newsBox(false)
 function audienceView() {
   fill(audience, h('div.logo', h('b', 'Karaoke'), h('i', 'X')), h('div.audcols',
     h('section.panel.crest', h('h2', 'เพลงต่อไป'), S.queue.length ? S.queue.slice(0, 5).map((q, i) => h('div.item.card', h('span.n.num', i + 1), avatar(q.singer, q.avatar), h('div.names', h('div.t.clip', q.title), h('div.a.clip', [q.singer, q.artist].filter(Boolean).join(' · '))))) : h('p.muted', 'รอเพลงแรกของคืนนี้')),
     S.ranking.length ? h('section.panel.crest', h('h2', 'อันดับวันนี้'), S.ranking.map(p => h('div.rank.card', h('span.medalno', { class: 'm' + p.rank }, p.rank), avatar(p.singer, 0), h('div.grow', h('div.clip', p.singer || 'ไม่ระบุชื่อ'), h('small.clip.muted', p.title)), h('b.num', p.total)))) : null,
-    S.phone.on && S.phone.url ? h('section.panel.crest.scan', h('h2', 'ส่งของขวัญ · จองเพลง'), qr(S.phone.url), h('p', 'สแกนด้วยมือถือ')) : null))
+    S.phone.on && S.phone.url ? h('section.panel.crest.scan', h('h2', 'ส่งของขวัญ · จองเพลง'), qr(S.phone.url), h('p', 'สแกนด้วยมือถือ')) : null, news))
+  news.draw()
 }
 
 let phase = ''
@@ -166,9 +169,10 @@ function loop(now) {
   moved = now
   const t = clock.position(now) + 12 // what is drawn now is seen a moment later
   try {
-    backdrop.frame(t, dt)
+    const film = video.showing() // it covers the pictures behind it
+    if (!film) backdrop.frame(t, dt)
     if (!stage.root.hidden) stage.frame(t, dt)
-    if (band && withBand()) band.frame(t, dt)
+    if (band && withBand() && !film) band.frame(t, dt)
     fx.frame(dt)
     result.frame(dt)
     if (main) bar.frame(t, dt)
@@ -179,7 +183,7 @@ function loop(now) {
 async function start() {
   await connect()
   const m = await ask('init')
-  Object.assign(S, { version: m.version, build: m.build, license: m.license, update: m.update, library: m.library, state: m.state, song: m.song, result: m.result, queue: m.queue, options: m.options, singers: m.singers, pads: m.pads, ranking: m.ranking, gifts: m.gifts, presets: m.presets, programs: m.programs, drums: m.drums, families: m.families, devices: m.devices, phone: m.phone, ui: m.ui, favourites: new Set(m.favourites) })
+  Object.assign(S, { version: m.version, build: m.build, license: m.license, xman: m.xman, update: m.update, library: m.library, state: m.state, song: m.song, result: m.result, queue: m.queue, options: m.options, singers: m.singers, pads: m.pads, ranking: m.ranking, gifts: m.gifts, presets: m.presets, programs: m.programs, drums: m.drums, families: m.families, devices: m.devices, phone: m.phone, ui: m.ui, favourites: new Set(m.favourites) })
   await Promise.all(Array.from({ length: 8 }, (_, i) => new Promise(done => { const im = new Image(); im.onload = () => { avatars.add(i + 1); done() }; im.onerror = done; im.src = `img/avatars/${i + 1}.png` })))
   sheet.define('songs', 'เพลงและคิว', 'right', () => ({ body: songs.drawer, shown: () => songs.find() }), { width: '40rem' })
   root.replaceChildren(stage.root, result.root, songs.home, audience, ...(main ? [sheet.root, bar.root] : []))
@@ -192,6 +196,7 @@ async function start() {
   bar.queue()
   phase = ''
   view()
+  showNews()
   if (main) { songs.find(); about.remind() }
   resize()
   window.kx = { S, clock, stage, sheet, settings, tell, ask, fx }

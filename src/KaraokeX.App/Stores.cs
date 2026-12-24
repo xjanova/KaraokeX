@@ -30,10 +30,12 @@ public sealed class Memory
     public List<Performance> History { get; set; } = [];
     public Dictionary<string, SongPrefs> Songs { get; set; } = [];
     public List<QueueItem> Queue { get; set; } = [];
+    /// <summary>Song files of XMAN Studio that were downloaded already.</summary>
+    public List<int> Xman { get; set; } = [];
 
     public void Repair()
     {
-        Favourites ??= []; History ??= []; Songs ??= []; Queue ??= [];
+        Favourites ??= []; History ??= []; Songs ??= []; Queue ??= []; Xman ??= [];
         if (History.Count > 3000) History.RemoveRange(0, History.Count - 3000);
     }
 
@@ -57,6 +59,8 @@ public sealed class QueueItem
     public string Singer { get; set; } = "";
     public int Avatar { get; set; }
     public bool Phone { get; set; }
+    /// <summary>Number of a video on the XMAN Studio site; 0 = a song of the library.</summary>
+    public int Video { get; set; }
     /// <summary>Which phone booked it; a mark made from its secret id, not the id itself.</summary>
     public string Guest { get; set; } = "";
 }

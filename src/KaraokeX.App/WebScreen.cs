@@ -9,6 +9,8 @@ namespace KaraokeX.App;
 internal sealed class WebScreen : IClient, IDisposable
 {
     private const string Host = "https://kx.app/", UserHost = "https://user.kx.app/";
+    /// <summary>Who may show something inside the screen: the video page of our site, and the YouTube player in it.</summary>
+    private static readonly string[] Guests = ["xman4289.com", "www.youtube-nocookie.com", "www.youtube.com"];
     private static Task<CoreWebView2Environment>? _environment;
 
     private readonly Control _parent;
@@ -44,8 +46,13 @@ internal sealed class WebScreen : IClient, IDisposable
         core.SetVirtualHostNameToFolderMapping("kx.app", _show.Options.Web, CoreWebView2HostResourceAccessKind.DenyCors);
         core.SetVirtualHostNameToFolderMapping("user.kx.app", _show.UserFolder, CoreWebView2HostResourceAccessKind.DenyCors);
         core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith(Host, StringComparison.Ordinal)) e.Cancel = true; };
+        core.FrameNavigationStarting += (_, e) =>
+        {
+            if (e.Uri.StartsWith("about:", StringComparison.Ordinal)) return;
+            if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) || !(u.Scheme == Uri.UriSchemeHttps && Guests.Contains(u.Host) || _show.Options.DevPort > 0 && u.IsLoopback)) e.Cancel = true;
+        };
         core.NewWindowRequested += (_, e) => e.Handled = true;
-        core.PermissionRequested += (_, e) => { e.State = CoreWebView2PermissionState.Deny; e.Handled = true; };
+        core.PermissionRequested += (_, e) => { e.State = e.PermissionKind == CoreWebView2PermissionKind.Autoplay ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny; e.Handled = true; };
         core.DownloadStarting += (_, e) => e.Cancel = true;
         core.WebMessageReceived += (_, e) =>
         {

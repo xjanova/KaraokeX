@@ -4,6 +4,7 @@ import { Lyrics } from './lyrics.js'
 import { Lane } from './lane.js'
 import { Strip } from './strip.js'
 import * as fx from './fx.js'
+import * as video from './video.js'
 
 const star = '<svg viewBox="0 0 100 100"><path d="M50 4 61.800 36.800 96.500 38 69 59.400 78.600 92.800 50 73.200 21.400 92.800 31 59.400 3.500 38 38.200 36.800Z"/></svg>'
 export function stars(n) {
@@ -31,7 +32,7 @@ const laneBox = h('div.lane.panel', canvas, laneNote)
 const stripCanvas = h('canvas'), stripBox = h('div.strip.panel', { hidden: true, role: 'img', 'aria-label': 'คอร์ดและแท็บกีตาร์' }, stripCanvas)
 const feed = h('div.feed'), words = h('div.words'), micHint = h('div.michint.panel', { hidden: true })
 const titleCard = h('div.titlecard'), pauseMark = h('div.pausemark', { hidden: true }, icon('pause'))
-export const root = h('div.stage', { hidden: true }, laneBox, stripBox, words, feed, card, score, micHint, titleCard, pauseMark)
+export const root = h('div.stage', { hidden: true }, video.root, laneBox, stripBox, words, feed, card, score, micHint, titleCard, pauseMark)
 
 export const lane = new Lane(canvas)
 export const lyrics = new Lyrics(words)
@@ -67,6 +68,7 @@ export function parts() {
 export function load(song) {
   title.textContent = song?.title ?? ''
   artist.textContent = [song?.artist, song?.singer && `ร้องโดย ${song.singer}`].filter(Boolean).join(' · ')
+  root.classList.toggle('video', !!song?.video)
   lyrics.load(song)
   lane.load(song)
   strip.load(song)
@@ -88,13 +90,14 @@ export function load(song) {
 }
 
 export function state() {
-  const s = S.state, singing = s.phase === 'singing' || s.phase === 'loading'
+  const s = S.state, singing = (s.phase === 'singing' || s.phase === 'loading') && !video.showing()
+  video.state()
   if (S.song && strip.song && strip.key !== s.key) { strip.key = s.key; parts() }
   key.textContent = s.key > 0 ? `+${s.key}` : String(s.key)
   tempo.textContent = S.song?.bpm ? String(Math.round(S.song.bpm * s.tempo)) : `${Math.round(s.tempo * 100)}%`
   const paused = s.phase === 'singing' && !s.playing && root.dataset.began === '1'
   root.classList.toggle('paused', paused)
-  pauseMark.hidden = !paused
+  pauseMark.hidden = !paused || video.showing()
   if (s.playing) root.dataset.began = '1'
   if (s.phase === 'loading') root.dataset.began = '0'
   if (singing && s.mic.state !== 'on') hint(s.mic.state === 'off' ? 'ปิดไมค์อยู่ กดปุ่มไมค์เพื่อร้องและรับคะแนน' : s.mic.state === 'denied' ? 'Windows ไม่อนุญาตให้ใช้ไมค์' : s.mic.state === 'busy' ? 'โปรแกรมอื่นใช้ไมค์อยู่' : 'ไม่พบไมค์ เสียบไมค์แล้วจะใช้ได้ทันที')
@@ -112,7 +115,7 @@ on('score', m => {
 on('voice', m => {
   if (m.p.length) lane.sing(m.p)
   // a microphone that sends nothing at all is switched off or muted; quiet rooms are never completely silent
-  if (S.state.phase === 'singing' && S.state.playing && S.state.mic.state === 'on') {
+  if (S.state.phase === 'singing' && S.state.playing && S.state.mic.state === 'on' && !video.showing()) {
     silentFor = m.db <= -90 ? silentFor + 0.033 : 0
     if (silentFor > 8 && micHint.hidden) hint('ไมค์เงียบสนิท ตรวจสวิตช์ที่ตัวไมค์หรือปุ่มปิดเสียง')
     if (silentFor === 0 && !micHint.hidden) micHint.hidden = true

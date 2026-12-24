@@ -1,5 +1,6 @@
 // Finding songs and lining them up. The same parts serve the start page and the drawer beside the stage.
-import { S, h, fill, icon, button, iconButton, choose, avatar, avatars, on, ask, tell, toast, dialog, confirm, count, time, setUi, ui } from './core.js'
+import { S, h, fill, icon, button, iconButton, choose, avatar, avatars, on, ask, tell, toast, dialog, confirm, count, time, setUi, ui, mayChange } from './core.js'
+import * as xman from './xman.js'
 import { welcome } from './library.js'
 
 let filter = 'all', field = 'all', limit = 100, asked = 0, rows = [], picked = -1, browse = null, timer = 0, busy = null
@@ -8,7 +9,7 @@ const box = h('input', { type: 'search', placeholder: 'ชื่อเพลง 
 const fields = choose([['all', 'ค้นทุกอย่าง'], ['title', 'ชื่อเพลง'], ['artist', 'ศิลปิน'], ['lyric', 'เนื้อร้อง'], ['code', 'รหัสเพลง']], 'all', v => { field = v; find(); box.focus() }, 'ค้นจาก')
 const clear = iconButton('close', 'ล้างคำค้น', () => { box.value = ''; find(); box.focus() }, 'ghost small')
 export const searchBox = h('div.searchbox.panel.crest', icon('search'), box, clear, fields)
-const chips = h('div.chips', [['all', 'ทั้งหมด', 'note'], ['fav', 'เพลงโปรด', 'heart'], ['recent', 'ร้องล่าสุด', 'clock'], ['top', 'ร้องบ่อย', 'fire'], ['melody', 'มีทำนองนำ', 'mic']].map(([v, text, ic]) => h('button.btn', { type: 'button', 'data-v': v, title: v === 'melody' ? 'เพลงที่ให้คะแนนตรงคีย์ได้ (ตรวจไฟล์แล้ว)' : '', onclick: () => { filter = v; limit = 100; find() } }, icon(ic), text)))
+const chips = h('div.chips', [['all', 'ทั้งหมด', 'note'], ['fav', 'เพลงโปรด', 'heart'], ['recent', 'ร้องล่าสุด', 'clock'], ['top', 'ร้องบ่อย', 'fire'], ['melody', 'มีทำนองนำ', 'mic'], ['xman', 'เพลงจาก XMAN', 'star']].map(([v, text, ic]) => h('button.btn', { type: 'button', 'data-v': v, title: v === 'melody' ? 'เพลงที่ให้คะแนนตรงคีย์ได้ (ตรวจไฟล์แล้ว)' : '', onclick: () => { if (v === 'xman') { xman.home(); tell('xman.refresh') } filter = v; limit = 100; find() } }, icon(ic), text)))
 const list = h('div.songlist', { role: 'list' })
 export const finder = h('div.finder', chips, list)
 
@@ -52,7 +53,7 @@ export async function book(s, from, next = false) {
   } catch (e) { toast(e.message, 'error') }
 }
 export async function sing(s) {
-  if ((S.state.phase === 'singing' || S.state.phase === 'loading') && !await confirm('เปลี่ยนเพลงเลยไหม', `กำลังร้อง “${S.state.now?.title ?? ''}” อยู่ ถ้าเปลี่ยนเลยเพลงนี้จะไม่ได้คะแนน`, 'เปลี่ยนเพลง')) return
+  if (!await mayChange()) return
   tell('play', { code: s.code, singer: S.singers.current })
 }
 
@@ -61,7 +62,9 @@ export async function find() {
   clear.style.visibility = box.value ? '' : 'hidden'
   for (const c of chips.children) c.classList.toggle('on', c.dataset.v === filter)
   const empty = !S.library.ready
-  chips.hidden = empty
+  // without a library there are still the videos
+  for (const c of chips.children) c.hidden = empty && c.dataset.v !== 'all' && c.dataset.v !== 'xman'
+  if (filter === 'xman') { rows = []; picked = -1; clearTimeout(busy); list.classList.remove('wait'); fill(list, xman.view(q)); return }
   if (empty) { rows = []; fill(list, S.library.opening ? h('div.empty', h('div.spinner'), h('p', S.library.message)) : welcome()); return }
   if (!q && filter === 'all') { landing(turn); return }
   clearTimeout(busy)
@@ -74,8 +77,9 @@ export async function find() {
   if (!found) return
   rows = found
   picked = -1
-  if (!rows.length) { fill(list, message('search', q ? `ไม่พบ “${q}”` : { fav: 'ยังไม่มีเพลงโปรด กดรูปหัวใจที่เพลงเพื่อเก็บไว้ที่นี่', recent: 'ยังไม่มีเพลงที่ร้อง', top: 'ยังไม่มีเพลงที่ร้อง', melody: 'กำลังตรวจไฟล์เพลงอยู่ เพลงที่มีทำนองนำจะทยอยขึ้นที่นี่' }[filter] ?? 'ไม่พบเพลง', q && field !== 'all' ? button('ค้นจากทุกอย่าง', 'search', () => { field = 'all'; fields.set('all'); find() }) : null)); return }
-  fill(list, rows.map(s => row(s, q)), rows.length >= limit && limit < 400 ? button('แสดงเพิ่ม', 'down', () => { limit = 400; find() }, 'moreline') : null)
+  const more = filter === 'all' ? xman.match(q, field) : []
+  if (!rows.length && !more.length) { fill(list, message('search', q ? `ไม่พบ “${q}”` : { fav: 'ยังไม่มีเพลงโปรด กดรูปหัวใจที่เพลงเพื่อเก็บไว้ที่นี่', recent: 'ยังไม่มีเพลงที่ร้อง', top: 'ยังไม่มีเพลงที่ร้อง', melody: 'กำลังตรวจไฟล์เพลงอยู่ เพลงที่มีทำนองนำจะทยอยขึ้นที่นี่' }[filter] ?? 'ไม่พบเพลง', q && field !== 'all' ? button('ค้นจากทุกอย่าง', 'search', () => { field = 'all'; fields.set('all'); find() }) : null)); return }
+  fill(list, more.length ? [h('h3', 'จาก XMAN'), more.map(xman.row), rows.length > 0 && h('h3', 'ในคลังของคุณ')] : null, rows.map(s => row(s, q)), rows.length >= limit && limit < 400 ? button('แสดงเพิ่ม', 'down', () => { limit = 400; find() }, 'moreline') : null)
   list.scrollTop = 0
 }
 const message = (ic, text, extra) => h('div.empty', icon(ic), h('p', text), extra)
@@ -90,6 +94,7 @@ async function landing(turn) {
   rows = [...past, ...browse.random]
   fill(list,
     past.length ? [h('h3', 'ร้องล่าสุด'), past.map(s => row(s))] : null,
+    xman.picks().length ? [h('h3.row', h('span.grow', 'คาราโอเกะวีดีโอ ร้องฟรี'), button('ดูทั้งหมด', 'star', () => { xman.home(); filter = 'xman'; find() }, 'small')), xman.picks().map(xman.row)] : null,
     h('h3', 'ศิลปินยอดนิยม'), h('div.artists', browse.artists.slice(0, 36).map(a => h('button.btn.small', { type: 'button', onclick: () => { box.value = a.name; field = 'artist'; fields.set('artist'); find() } }, a.name, h('span.muted.num', count(a.count))))),
     h('h3.row', h('span.grow', 'ลองเพลงนี้ไหม'), button('สุ่มใหม่', 'dice', async () => { browse = null; landing(++asked) }, 'small'), button('สุ่มร้องเลย', 'play', () => { const s = browse.random[Math.floor(Math.random() * browse.random.length)]; if (s) sing(s) }, 'small main')),
     browse.random.map(s => row(s)))
@@ -120,14 +125,14 @@ export function queue() {
 }
 function item(q, i) {
   const handle = h('span.handle', { title: 'ลากเพื่อสลับคิว' }, icon('drag'))
-  const e = h('div.item.card', { role: 'listitem' }, h('span.n.num', i + 1), avatar(q.singer, q.avatar), h('div.names', h('div.t.clip', { title: q.title }, q.title), h('div.a.clip', q.phone && icon('phone'), [q.singer, q.artist].filter(Boolean).join(' · '))),
+  const e = h('div.item.card', { role: 'listitem' }, h('span.n.num', i + 1), avatar(q.singer, q.avatar), h('div.names', h('div.t.clip', { title: q.title }, q.title), h('div.a.clip', q.phone && icon('phone'), q.video > 0 && h('span.tag', 'วีดีโอ'), [q.singer, q.artist].filter(Boolean).join(' · '))),
     i > 0 && iconButton('up', 'ร้องเป็นเพลงถัดไป', () => tell('queue.move', { uid: q.uid, to: 0 }), 'ghost small'), iconButton('play', 'ร้องเลย', () => sing2(q), 'ghost small'), iconButton('close', 'เอาออกจากคิว', () => tell('queue.remove', { uid: q.uid }), 'ghost small'), handle)
   e.uid = q.uid
   handle.addEventListener('pointerdown', ev => drag(ev, e, handle))
   return e
 }
 async function sing2(q) {
-  if ((S.state.phase === 'singing' || S.state.phase === 'loading') && !await confirm('เปลี่ยนเพลงเลยไหม', `กำลังร้อง “${S.state.now?.title ?? ''}” อยู่ ถ้าเปลี่ยนเลยเพลงนี้จะไม่ได้คะแนน`, 'เปลี่ยนเพลง')) return
+  if (!await mayChange()) return
   tell('play', { uid: q.uid })
 }
 function drag(ev, e, handle) {
@@ -182,7 +187,8 @@ function edit(s) {
 
 const swatches = h('div.swatches', { role: 'group', 'aria-label': 'ธีม' }, [['neon', 'นีออน'], ['fair', 'งานวัด'], ['sea', 'ทะเล'], ['band', 'วงดนตรีสด']].map(([v, text]) => h('button', { type: 'button', class: v, title: 'ธีม' + text, 'aria-label': 'ธีม' + text, onclick: () => setUi({ theme: v }) })))
 export function theme() { for (const b of swatches.children) b.classList.toggle('on', b.classList.contains(ui('theme'))) }
-const left = h('div.left'), right = h('div.right')
+xman.onchange(() => { if (filter !== 'xman' && (box.value || filter !== 'all' || !S.library.ready)) return; const top = list.scrollTop; find(); list.scrollTop = top })
+const left = h('div.left'), right = h('div.right', xman.newsBox(true))
 export const home = h('div.home', h('header', h('div.logo', h('b', 'Karaoke'), h('i', 'X')), h('div.grow'), libraryLine, swatches), h('div.cols', left, right))
 export const drawer = h('div.songdrawer')
 

@@ -52,13 +52,16 @@ internal sealed partial class Show
     private QueueItem Enqueue(string code, string? singer, bool next, bool phone, string? guest = null, int avatar = 0, string mark = "")
     {
         var song = Find(code);
+        return Enqueue(new QueueItem { Code = song.Code, Title = song.Title, Artist = song.Artist, Key = song.Key, Phone = phone, Guest = mark }, singer, next, guest, avatar);
+    }
+
+    private QueueItem Enqueue(QueueItem item, string? singer, bool next, string? guest = null, int avatar = 0)
+    {
         if (_queue.Count >= 300) throw new UserError("คิวเต็มแล้ว ลบบางเพลงออกก่อนนะคะ");
         var who = guest is null ? _set.Singers.FirstOrDefault(s => s.Id == (singer is { Length: > 0 } ? singer : _set.Singer)) : null;
-        var item = new QueueItem
-        {
-            Uid = ++_uid, Code = song.Code, Title = song.Title, Artist = song.Artist, Key = song.Key, Phone = phone, Guest = mark,
-            Singer = guest ?? who?.Name ?? "", Avatar = guest is null ? who?.Avatar ?? 0 : avatar,
-        };
+        item.Uid = ++_uid;
+        item.Singer = guest ?? who?.Name ?? "";
+        item.Avatar = guest is null ? who?.Avatar ?? 0 : avatar;
         if (next) _queue.Insert(0, item); else _queue.Add(item);
         QueueChanged();
         return item;
@@ -73,7 +76,7 @@ internal sealed partial class Show
     /// <summary>Reads the next song in the background, so it starts at once when its turn comes.</summary>
     private void Prepare()
     {
-        if (_queue.Count == 0) return;
+        if (_queue.Count == 0 || _queue[0].Video > 0) return;
         var code = _queue[0].Code;
         if (_prepared?.Code == code || _preparing == code) return;
         // a song may be missing for a while: its drive is unplugged, or the list is still being read
@@ -116,6 +119,7 @@ internal sealed partial class Show
 
     private void Play(QueueItem item)
     {
+        if (item.Video > 0) { PlayVideo(item); return; }
         var song = Find(item.Code);
         Leave();
         var turn = ++_load;
@@ -144,6 +148,7 @@ internal sealed partial class Show
     {
         _nextAt = 0;
         _playing = false;
+        _film = null;
         Engine.Pause();
         Engine.Recorder.Stop();
         lock (_scoreGate) { _score = null; _frames.Clear(); _hits.Clear(); }
@@ -229,6 +234,7 @@ internal sealed partial class Show
     private void SetPlaying(bool on)
     {
         if (_phase is not ("singing" or "listening") || on == _playing) return;
+        if (_film is { } f) { FilmPlaying(f, on); return; }
         if (on) { Engine.Recorder.Hold = false; Engine.Play(); } else { Engine.Pause(); Engine.Recorder.Hold = true; }
         _playing = on;
         SendState();
@@ -238,6 +244,7 @@ internal sealed partial class Show
 
     private void Seek(double time)
     {
+        if (_film is { } f) { SeekFilm(f, time); return; }
         var length = _phase == "listening" ? _recordingLength : _song?.Duration ?? 0;
         time = Math.Clamp(time, 0, Math.Max(0, length - 0.5));
         Engine.Seek(time);
@@ -248,6 +255,7 @@ internal sealed partial class Show
 
     private void SetKey(int key)
     {
+        if (_now is { Video: > 0 }) return;
         _key = Math.Clamp(key, -12, 12);
         Engine.Synth.KeyShift = _key;
         lock (_scoreGate) if (_score is not null) _score.KeyShift = _key;
@@ -256,6 +264,7 @@ internal sealed partial class Show
 
     private void SetTempo(float tempo)
     {
+        if (_now is { Video: > 0 }) return;
         _tempo = Math.Clamp(MathF.Round(tempo, 2), 0.5f, 1.5f);
         Engine.Speed = _tempo;
         Remember();
@@ -323,6 +332,7 @@ internal sealed partial class Show
 
     private void Finish()
     {
+        if (_film is not null && _now is { } film) { FinishFilm(film); return; }
         if (_now is not { } item || _song is null) return;
         _playing = false;
         Engine.Pause();
@@ -472,7 +482,8 @@ internal sealed partial class Show
         type = "state", phase = _phase, playing = _playing, now = _now, key = _key, tempo = _tempo,
         music = _set.Music, master = _set.Master, sfx = _set.Sfx, guide = _set.Guide, coins = _set.Coins,
         mic = new { on = _set.MicOn, state = _micState, volume = _set.Mic.Volume, preset = _set.MicPreset, monitor = _set.MicToSpeakers },
-        output = _output, melody = _song?.CanScorePitch ?? false, recording = _recording is not null, length = _phase == "listening" ? (int)(_recordingLength * 1000) : (int)((_song?.Duration ?? 0) * 1000),
+        output = _output, melody = _song?.CanScorePitch ?? false, recording = _recording is not null, length = _phase == "listening" ? (int)(_recordingLength * 1000) : (int)((_film?.Length ?? _song?.Duration ?? 0) * 1000),
+        video = FilmState(),
         full = Shell?.IsFullscreen ?? false, phone = Phone.Url is not null, glitches = Engine.Glitches,
     };
 
@@ -484,6 +495,7 @@ internal sealed partial class Show
     private void SendClock()
     {
         if (_clients.Count == 0) return;
+        if (_film is { } f) { Send(new { type = "clock", t = Math.Round(FilmTime * 1000, 1), v = _playing && f.Moving ? 1 : 0 }); return; }
         var (time, speed) = Engine.PositionAt(AudioEngine.Now());
         Send(new { type = "clock", t = Math.Round(time * 1000, 1), v = _playing ? Math.Round(speed, 4) : 0 });
     }

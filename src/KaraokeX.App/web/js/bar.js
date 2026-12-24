@@ -39,14 +39,14 @@ export const root = h('div.bar.panel', { role: 'toolbar', 'aria-label': 'แถ�
   h('label.vol', { title: 'เสียงดนตรี' }, icon('sound'), music), h('div.vol', micBtn, h('div.micmeter', meter), micVol), h('i.sep'), Object.values(looks), Object.values(tools), full, upnext)
 
 export function state() {
-  const s = S.state, active = s.phase === 'singing' || s.phase === 'loading' || s.phase === 'listening'
+  const s = S.state, active = s.phase === 'singing' || s.phase === 'loading' || s.phase === 'listening', notes = active && s.phase !== 'listening' && !(s.now?.video > 0)
   for (const e of songOnly) e.hidden = !active
-  for (const k in looks) looks[k].hidden = !active || s.phase === 'listening'
+  for (const k in looks) looks[k].hidden = !notes
   upnext.hidden = !active && !S.queue.length
   fill(play, icon(s.playing ? 'pause' : 'play'))
   play.setAttribute('aria-label', s.playing ? 'พัก' : 'เล่นต่อ')
   play.title = s.playing ? 'พัก (Space)' : 'เล่นต่อ (Space)'
-  key.hidden = tempo.hidden = !active || s.phase === 'listening'
+  key.hidden = tempo.hidden = !notes
   key.out.textContent = s.key > 0 ? `+${s.key}` : s.key
   tempo.out.textContent = S.song?.bpm ? Math.round(S.song.bpm * s.tempo) : `${Math.round(s.tempo * 100)}%`
   music.set(s.music)
