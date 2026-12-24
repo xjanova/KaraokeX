@@ -50,6 +50,32 @@ public static class ThaiText
     /// <summary>Characters that sit above, below or behind the previous one and never stand alone.</summary>
     public static bool IsCombining(char c) => c is '\u0E31' or (>= '\u0E34' and <= '\u0E3A') or (>= '\u0E47' and <= '\u0E4E');
 
+    // the same keys on the US and on the Thai (Kedmanee) keyboard, without and with shift
+    private const string Latin = "`1234567890-=qwertyuiop[]\\asdfghjkl;'zxcvbnm,./" + "~!@#$%^&*()_+QWERTYUIOP{}|ASDFGHJKL:\"ZXCVBNM<>?";
+    private const string Thai =
+        "_\u0E45/-\u0E20\u0E16\u0E38\u0E36\u0E04\u0E15\u0E08\u0E02\u0E0A" +
+        "\u0E46\u0E44\u0E33\u0E1E\u0E30\u0E31\u0E35\u0E23\u0E19\u0E22\u0E1A\u0E25\u0E03" +
+        "\u0E1F\u0E2B\u0E01\u0E14\u0E40\u0E49\u0E48\u0E32\u0E2A\u0E27\u0E07" +
+        "\u0E1C\u0E1B\u0E41\u0E2D\u0E34\u0E37\u0E17\u0E21\u0E43\u0E1D" +
+        "%+\u0E51\u0E52\u0E53\u0E54\u0E39\u0E3F\u0E55\u0E56\u0E57\u0E58\u0E59" +
+        "\u0E50\"\u0E0E\u0E11\u0E18\u0E4D\u0E4A\u0E13\u0E2F\u0E0D\u0E10,\u0E05" +
+        "\u0E24\u0E06\u0E0F\u0E42\u0E0C\u0E47\u0E4B\u0E29\u0E28\u0E0B." +
+        "()\u0E09\u0E2E\u0E3A\u0E4C?\u0E12\u0E2C\u0E26";
+
+    /// <summary>What the same keys would have written with the keyboard switched to the other language: "8bf57'" is "คิดถึง".</summary>
+    public static string OtherKeyboard(string typed)
+    {
+        var (from, to) = typed.Any(c => c is >= '\u0E01' and <= '\u0E5B') ? (Thai, Latin) : (Latin, Thai);
+        return string.Concat(typed.Select(c => from.IndexOf(c) is >= 0 and var i ? to[i] : c));
+    }
+
+    /// <summary>One letter for all that sound alike and are easily confused in writing.</summary>
+    public static char Sound(char c) => c switch
+    {
+        '\u0E28' or '\u0E29' => '\u0E2A', '\u0E13' => '\u0E19', '\u0E18' or '\u0E11' or '\u0E12' => '\u0E17', '\u0E10' => '\u0E16', '\u0E0F' => '\u0E15', '\u0E0E' => '\u0E14',
+        '\u0E0D' => '\u0E22', '\u0E2C' => '\u0E25', '\u0E06' or '\u0E05' => '\u0E04', '\u0E03' => '\u0E02', '\u0E43' => '\u0E44', '\u0E20' => '\u0E1E', '\u0E0C' => '\u0E0A', _ => c,
+    };
+
     private static readonly string[] VersionWords = ["cover", "live", "ver", "version", "remix", "คาราโอเกะ", "แสดงสด", "เวอร์ชั่น", "เวอร์ชัน"];
 
     /// <summary>The title without version notes, so that all recordings of one song share a key.</summary>

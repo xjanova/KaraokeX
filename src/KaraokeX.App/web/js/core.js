@@ -1,4 +1,5 @@
 import { emit, on, ask, tell, report } from './host.js'
+import { position } from './clock.js'
 
 /** Everything the program told us, in one place. */
 export const S = {
@@ -44,6 +45,8 @@ on('people', m => { S.people = new Map(m.people.map(p => [p.id, p])); drawFaces(
 on('person', m => { S.people.set(m.person.id, m.person); drawFaces(m.person.id) })
 on('coins', m => { S.coins = m.coins })
 on('gold', m => { S.gold = m.gold })
+on('song', () => { S.sang = false })
+on('score', m => { S.sang = m.sang })
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export const lerp = (a, b, k) => a + (b - a) * k
@@ -193,6 +196,20 @@ export function confirm(title, text, yes = 'ตกลง', danger = false) {
 /** Asks before a song that is being sung is replaced. */
 export async function mayChange() {
   return S.state.phase !== 'singing' && S.state.phase !== 'loading' || await confirm('เปลี่ยนเพลงเลยไหม', `กำลังร้อง “${S.state.now?.title ?? ''}” อยู่${S.state.now?.video ? '' : ' ถ้าเปลี่ยนเลยเพลงนี้จะไม่ได้คะแนน'}`, 'เปลี่ยนเพลง')
+}
+
+/** The words are over and only the band still plays. */
+export const sungOut = () => S.state.phase === 'singing' && !S.state.now?.video && S.song?.last > 0 && position() > S.song.last + 1500
+/** Leaves the song for the next one or the start page. Whoever has sung does not lose the score by one wrong key. */
+export async function leave(cmd) {
+  const uid = S.state.now?.uid
+  if (S.state.phase === 'singing' && S.sang) {
+    if (sungOut()) { tell('finish'); return }
+    if (document.querySelector('#layer>.shade')) return
+    if (!await confirm(cmd === 'stop' ? 'หยุดเพลงนี้ไหม' : 'ข้ามเพลงนี้ไหม', `กำลังร้อง “${S.state.now?.title ?? ''}” อยู่ ถ้า${cmd === 'stop' ? 'หยุด' : 'ข้าม'}ตอนนี้เพลงนี้จะไม่ได้คะแนน`, cmd === 'stop' ? 'หยุดเพลง' : 'ข้ามเพลง')) return
+    if (S.state.now?.uid !== uid || S.state.phase !== 'singing') return // it ended while the question was open
+  }
+  tell(cmd)
 }
 
 /** Gift picture; a missing one is drawn from the emoji font, so a gift can never be invisible. */

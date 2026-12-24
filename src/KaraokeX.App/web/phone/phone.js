@@ -350,7 +350,7 @@ async function search() {
   try {
     const found = await post('search', { q })
     if (mine !== searching) return
-    hint.textContent = found.length ? '' : 'ไม่พบเพลงนี้ ลองพิมพ์ให้สั้นลงหรือค้นด้วยชื่อนักร้อง'
+    hint.textContent = found[0]?.near ? found[0].said ? `แสดงผลของ “${found[0].said}”` : 'ไม่พบตรงตัว เพลงที่ใกล้เคียงมีดังนี้' : found.length ? '' : 'ไม่พบเพลงนี้ ลองพิมพ์ให้สั้นลงหรือค้นด้วยชื่อนักร้อง'
     hits.replaceChildren(...found.map(s => h('div.row', {}, h('div', {}, h('div.t', {}, s.title), h('div.soft.clip', {}, s.artist || '')), h('button.small.go', { type: 'button', 'aria-label': `จองเพลง ${s.title}`, onclick: e => book(s, e.currentTarget) }, 'จอง'))))
   } catch (e) { if (mine === searching) { hint.textContent = e.message; hits.replaceChildren() } }
 }

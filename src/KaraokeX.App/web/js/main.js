@@ -1,6 +1,6 @@
 import { connect, ask, tell, on, emit, report } from './host.js'
 import * as clock from './clock.js'
-import { S, main, screenId, onAir, h, fill, icon, ui, scene, sings, withBand, low, setUi, avatars, face, toast } from './core.js'
+import { S, main, screenId, onAir, h, fill, icon, ui, scene, sings, withBand, low, setUi, avatars, face, toast, leave } from './core.js'
 import * as stage from './stage.js'
 import * as bar from './bar.js'
 import * as sheet from './sheet.js'
@@ -162,11 +162,11 @@ addEventListener('keydown', e => {
   const s = S.state, song = s.phase === 'singing' || s.phase === 'listening'
   const k = e.code
   const act = {
-    Space: () => song ? tell('pause') : phase !== 'loading' && S.queue.length && tell('start'), KeyN: () => phase !== 'idle' && tell('next'), Slash: openSongs, KeyG: () => sheet.toggle('gifts'), KeyR: () => sheet.toggle('honours'), KeyM: () => tell('mic', { on: !s.mic.on }), KeyS: () => sheet.toggle('sound'), KeyL: () => sheet.toggle('live'), KeyC: () => setUi({ chords: !ui('chords') }), KeyT: () => setUi({ tab: !ui('tab') }),
+    Space: () => song ? tell('pause') : phase !== 'loading' && S.queue.length && tell('start'), KeyN: () => phase !== 'idle' && leave('next'), Enter: stage.lyrics.skip, NumpadEnter: stage.lyrics.skip, Slash: openSongs, KeyG: () => sheet.toggle('gifts'), KeyR: () => sheet.toggle('honours'), KeyM: () => tell('mic', { on: !s.mic.on }), KeyS: () => sheet.toggle('sound'), KeyL: () => sheet.toggle('live'), KeyC: () => setUi({ chords: !ui('chords') }), KeyT: () => setUi({ tab: !ui('tab') }),
     Equal: () => tell('key', { d: 1 }), NumpadAdd: () => tell('key', { d: 1 }), Minus: () => tell('key', { d: -1 }), NumpadSubtract: () => tell('key', { d: -1 }), BracketLeft: () => tell('tempo', { d: -0.05 }), BracketRight: () => tell('tempo', { d: 0.05 }),
     ArrowLeft: () => song && tell('seek', { t: clock.position() - 5000 }), ArrowRight: () => song && tell('seek', { t: clock.position() + 5000 }), ArrowUp: () => tell('volume', { music: Math.min(1.2, s.music + 0.05) }), ArrowDown: () => tell('volume', { music: Math.max(0, s.music - 0.05) }),
   }[k]
-  if (act) { if (k === 'Space' && e.target.closest?.('button')) return; e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) act(); return }
+  if (act) { if (/Space|Enter/.test(k) && e.target.closest?.('button')) return; e.preventDefault(); if (!e.repeat || k.startsWith('Arrow')) act(); return }
   const pad = /^(Digit|Numpad)([1-8])$/.exec(k)
   if (pad && !e.repeat && S.pads[pad[2] - 1]) { tell('pad', { id: S.pads[pad[2] - 1].id }); return }
   if (phase === 'idle' && e.key.length === 1 && /\p{L}/u.test(e.key)) songs.focus() // start typing to search
