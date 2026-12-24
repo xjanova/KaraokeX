@@ -3,6 +3,7 @@ import { S, h, fill, icon, iconButton, slider, on, tell, clamp, time, ui, setUi 
 import { tellSoon } from './host.js'
 import * as clock from './clock.js'
 import * as sheet from './sheet.js'
+import * as mic from './mic.js'
 
 const tip = h('div.tip.num', { hidden: true }), done = h('i')
 const seek = h('div.seekline', { title: 'กดเพื่อเลื่อนเพลง' }, h('div', done), tip)
@@ -21,7 +22,7 @@ const stepper = (label, cmd, down, up) => { const out = h('output'); const e = h
 const key = stepper('คีย์', 'key', -1, 1), tempo = stepper('จังหวะ', 'tempo', -0.05, 0.05)
 const music = slider({ max: 1.2, value: 1, label: 'เสียงดนตรี', oninput: v => tellSoon('music', 'volume', { music: v }) })
 const micVol = slider({ max: 1.6, value: 0.8, label: 'เสียงไมค์', oninput: v => tellSoon('micv', 'volume', { mic: v }) })
-const micBtn = h('button.btn.tool', { type: 'button', onclick: () => tell('mic', { on: !S.state.mic.on }) })
+const micBtn = h('button.btn.tool', { type: 'button', onclick: () => mic.broken() ? mic.find() : tell('mic', { on: !S.state.mic.on }) })
 const meter = h('i')
 const tool = (ic, text, name, title) => h('button.btn.tool', { type: 'button', title, onclick: () => sheet.toggle(name) }, icon(ic), h('span', text))
 const badge = h('span.badge', { hidden: true })
@@ -51,9 +52,11 @@ export function state() {
   tempo.out.textContent = S.song?.bpm ? Math.round(S.song.bpm * s.tempo) : `${Math.round(s.tempo * 100)}%`
   music.set(s.music)
   micVol.set(s.mic.volume)
-  fill(micBtn, icon(s.mic.on ? 'mic' : 'micoff'), h('span', s.mic.on ? 'ไมค์' : 'ปิดอยู่'))
-  micBtn.classList.toggle('on', !!s.mic.on)
-  micBtn.title = (s.mic.on ? 'ปิดไมค์' : 'เปิดไมค์') + ' (M)'
+  const bad = mic.broken(s.mic)
+  fill(micBtn, icon(s.mic.on && !bad ? 'mic' : 'micoff'), h('span', bad ? 'ไม่มีเสียง' : s.mic.on ? 'ไมค์' : 'ปิดอยู่'))
+  micBtn.classList.toggle('on', !!s.mic.on && !bad)
+  micBtn.classList.toggle('bad', bad)
+  micBtn.title = bad ? `${mic.trouble(s.mic)} กดเพื่อหาไมค์` : (s.mic.on ? 'ปิดไมค์' : 'เปิดไมค์') + ' (M)'
   fill(full, icon(s.full ? 'unfull' : 'full'))
 }
 export function queue() {

@@ -5,6 +5,7 @@ import * as stage from './stage.js'
 import { phonePanel } from './gifts.js'
 import * as library from './library.js'
 import * as about from './about.js'
+import { status } from './mic.js'
 
 const body = h('div.pane')
 let tab = 'look', scan = null
@@ -44,7 +45,7 @@ const pages = {
     S.devices = await ask('devices')
     const list = (all, name) => [['', `ตามที่ตั้งใน Windows${all.find(d => d.default) ? ` (${all.find(d => d.default).name})` : ''}`], ...all.map(d => [d.id, d.name])]
     const set = a => ask('options', a).then(o => { S.options = o }).catch(e => toast(e.message, 'error'))
-    return [h('label.field', h('span', 'ลำโพง'), choose(list(S.devices.speakers), S.options.speaker, v => set({ speaker: v }), 'ลำโพง')), h('label.field', h('span', 'ไมค์'), choose(list(S.devices.mics), S.options.micDevice, v => set({ micDevice: v }), 'ไมค์')),
+    return [h('label.field', h('span', 'ลำโพง'), choose(list(S.devices.speakers), S.options.speaker, v => set({ speaker: v }), 'ลำโพง')), h('label.field', h('span', 'ไมค์'), choose(list(S.devices.mics), S.options.micDevice, v => set({ micDevice: v }), 'ไมค์')), status(),
       h('p', { class: S.state.output === 'on' ? 'muted' : '' }, S.state.output === 'on' ? 'ลำโพงทำงานปกติ' : 'ยังเปิดลำโพงไม่ได้ โปรแกรมจะลองใหม่เองเรื่อย ๆ'),
       dial({ label: 'ชดเชยลำโพงที่เสียงช้า (ทีวี/บลูทูธ)', max: 0.6, step: 0.01, value: S.options.speakerDelay, show: v => `${Math.round(v * 1000)} ms`, oninput: v => { clearTimeout(set.t); set.t = setTimeout(() => set({ speakerDelay: v }), 200) } }), h('p.muted', 'ถ้าเนื้อเพลงวิ่งนำเสียง ให้เพิ่มจนเนื้อตรงกับเสียงที่ได้ยิน'),
       h('p.muted', 'คาราโอเกะแบบวีดีโอ: เสียงดนตรีออกที่ลำโพงหลักของ Windows ส่วนเสียงไมค์ออกที่ลำโพงที่เลือกไว้ตรงนี้ เลือกให้ตรงกันจะดีที่สุด'),

@@ -481,7 +481,7 @@ internal sealed partial class Show
     {
         type = "state", phase = _phase, playing = _playing, now = _now, key = _key, tempo = _tempo,
         music = _set.Music, master = _set.Master, sfx = _set.Sfx, guide = _set.Guide, coins = _set.Coins,
-        mic = new { on = _set.MicOn, state = _micState, volume = _set.Mic.Volume, preset = _set.MicPreset, monitor = _set.MicToSpeakers },
+        mic = new { on = _set.MicOn, state = _micState, volume = _set.Mic.Volume, preset = _set.MicPreset, monitor = _set.MicToSpeakers, name = _micName, fault = _micFault, id = _micFault.Length > 0 ? Engine.Mic.DeviceId : "" },
         output = _output, melody = _song?.CanScorePitch ?? false, recording = _recording is not null, length = _phase == "listening" ? (int)(_recordingLength * 1000) : (int)((_film?.Length ?? _song?.Duration ?? 0) * 1000),
         video = FilmState(),
         full = Shell?.IsFullscreen ?? false, phone = Phone.Url is not null, glitches = Engine.Glitches,

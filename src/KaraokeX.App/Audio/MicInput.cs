@@ -29,12 +29,16 @@ internal sealed class MicInput : IDisposable
     private volatile string? _device;
     private volatile float _peak;
     private volatile int _period = 480;
-    private float _powerL = 1e-6f, _powerR = 1e-6f;
+    private readonly float[] _power = new float[64];
+    private readonly MicWatch _watch = new();
 
     public Action<VoiceFrame, long>? Voice;
-    /// <summary>Name of the state: off, on, none (no microphone), denied (Windows privacy setting), busy.</summary>
+    /// <summary>Name of the state: off, on, silent (open, but nothing at all comes in), none (no microphone), denied (Windows privacy setting), busy.</summary>
     public event Action<string>? StateChanged;
     public string State { get; private set; } = "off";
+    /// <summary>Windows id of the microphone in use.</summary>
+    public string DeviceId => _id;
+    private volatile string _id = "";
     public int WantedPeriod { get; set; } = 240;
     public volatile float FloorDb = -52;
     /// <summary>For tests: a voice file that is read in step with the song instead of a real microphone.</summary>
@@ -74,35 +78,48 @@ internal sealed class MicInput : IDisposable
     private void CaptureLoop()
     {
         using var _ = new ProAudioThread("Pro Audio");
+        var step = MicWatch.Step.Stay;
         while (!_stop)
         {
+            if (_reopen) step = MicWatch.Step.Stay;
             _reopen = false;
             if (!_enabled) { Set("off"); _change.WaitOne(); continue; }
             try
             {
                 if (Simulated is { } sim) { Set("on"); Simulate(sim.Voice, sim.Position); continue; }
-                using var s = WasapiStream.Open(_device, false, WantedPeriod, true);
-                _period = s.PeriodFrames;
-                WasapiStream.Check("Start", s.Client.Start());
-                Set("on");
-                Log.Write($"mic open: {s.Channels} channels, period {s.PeriodFrames}, buffer {s.BufferFrames}");
-                Run(s);
+                var s = WasapiStream.Open(_device, false, WantedPeriod, step != MicWatch.Step.OpenPlain);
+                try
+                {
+                    if (s.Raw && _watch.NeedsPlain(s.DeviceId)) { s.Dispose(); s = WasapiStream.Open(_device, false, WantedPeriod, false); }
+                    _period = s.PeriodFrames;
+                    if (_id != s.DeviceId) { _id = s.DeviceId; Array.Clear(_power); State = "opening"; } // so that the new name is told
+                    WasapiStream.Check("Start", s.Client.Start());
+                    _watch.Opened(s.DeviceId, s.Raw, step);
+                    if (!_watch.Silent) Set("on");
+                    Log.Write($"mic open: {s.Channels} channels, period {s.PeriodFrames}, buffer {s.BufferFrames}, {(s.Raw ? "raw" : "with effects")}");
+                    step = Run(s);
+                }
+                finally { s.Dispose(); }
             }
             catch (Exception e) when (e is AudioDeviceException or COMException or InvalidCastException)
             {
                 Log.Write($"mic: {e.Message}");
-                Set(e.HResult switch
-                {
-                    unchecked((int)0x80070005) => "denied",
-                    unchecked((int)0x8889000A) => "busy",
-                    _ => "none",
-                });
+                step = MicWatch.Step.Stay;
+                Set(Fault(e));
                 _change.WaitOne(2500);
             }
         }
     }
 
-    private unsafe void Run(WasapiStream s)
+    internal static string Fault(Exception e) => e.HResult switch
+    {
+        unchecked((int)0x80070005) => "denied",
+        unchecked((int)0x8889000A) => "busy",
+        _ => "none",
+    };
+
+    /// <returns>How to open the microphone the next time.</returns>
+    private unsafe MicWatch.Step Run(WasapiStream s)
     {
         var mono = new float[4096];
         var silentRounds = 0;
@@ -118,31 +135,47 @@ internal sealed class MicInput : IDisposable
                 var n = (int)Math.Min(frames, mono.Length);
                 Mono((float*)data, n, s.Channels, (flags & 2) != 0, mono);
                 s.Capture.ReleaseBuffer(frames);
-                Push(mono.AsSpan(0, n), (flags & 4) == 0 ? (long)qpc : AudioEngine.Now());
+                var peak = Push(mono.AsSpan(0, n), (flags & 4) == 0 ? (long)qpc : AudioEngine.Now());
+                var step = _watch.Hear(peak, n);
+                if (step != MicWatch.Step.Stay) return step;
+                Set(_watch.Silent ? "silent" : "on");
             }
         }
+        return MicWatch.Step.Stay;
     }
 
-    /// <summary>Many microphones arrive on one side of a stereo pair only: use the side that carries the voice.</summary>
+    /// <summary>Many microphones arrive on one side of a stereo pair, or on one of many inputs: use those that carry the voice.</summary>
     private unsafe void Mono(float* x, int n, int channels, bool silent, float[] mono)
     {
         if (silent) { Array.Clear(mono, 0, n); return; }
         if (channels == 1) { for (var i = 0; i < n; i++) mono[i] = x[i]; return; }
-        float l = 0, r = 0;
-        for (var i = 0; i < n; i++) { l += x[i * channels] * x[i * channels]; r += x[i * channels + 1] * x[i * channels + 1]; }
-        _powerL += (l / n - _powerL) * 0.02f;
-        _powerR += (r / n - _powerR) * 0.02f;
-        float gl = 0.5f, gr = 0.5f;
-        if (_powerL > _powerR * 50) { gl = 1; gr = 0; }
-        else if (_powerR > _powerL * 50) { gl = 0; gr = 1; }
-        for (var i = 0; i < n; i++) mono[i] = x[i * channels] * gl + x[i * channels + 1] * gr;
+        var used = Math.Min(channels, _power.Length);
+        var top = 0f;
+        for (var c = 0; c < used; c++)
+        {
+            var sum = 0f;
+            for (var i = 0; i < n; i++) sum += x[i * channels + c] * x[i * channels + c];
+            _power[c] += (sum / Math.Max(1, n) - _power[c]) * 0.02f;
+            if (!float.IsFinite(_power[c])) _power[c] = 0;
+            top = Math.Max(top, _power[c]);
+        }
+        Array.Clear(mono, 0, n);
+        var count = 0;
+        for (var c = 0; c < used; c++)
+        {
+            if (_power[c] * 50 < top) continue;
+            count++;
+            for (var i = 0; i < n; i++) mono[i] += x[i * channels + c];
+        }
+        if (count > 1) for (var i = 0; i < n; i++) mono[i] /= count;
     }
 
-    private void Push(ReadOnlySpan<float> x, long time)
+    /// <returns>The loudest sample of this piece.</returns>
+    private float Push(ReadOnlySpan<float> x, long time)
     {
         var w = _write;
         var h = _heardWrite;
-        var peak = _peak;
+        var peak = 0f;
         for (var i = 0; i < x.Length; i++)
         {
             var v = float.IsFinite(x[i]) ? x[i] : 0;
@@ -151,7 +184,7 @@ internal sealed class MicInput : IDisposable
             var a = MathF.Abs(v);
             if (a > peak) peak = a;
         }
-        _peak = peak;
+        if (peak > _peak) _peak = peak;
         Volatile.Write(ref _write, w + x.Length);
         Interlocked.Increment(ref _anchorVersion);
         Volatile.Write(ref _anchorFrame, h);
@@ -159,6 +192,7 @@ internal sealed class MicInput : IDisposable
         Interlocked.Increment(ref _anchorVersion);
         Volatile.Write(ref _heardWrite, h + x.Length);
         _heardReady.Set();
+        return peak;
     }
 
     private void Simulate(float[] voice, Func<long, double?> position)

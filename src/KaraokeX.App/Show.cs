@@ -96,7 +96,7 @@ internal sealed partial class Show : IDisposable
         ApplySettings();
         Engine.Ended += () => Post(OnEnded);
         Engine.OutputChanged += s => Post(() => { _output = s; SendState(); });
-        Engine.Mic.StateChanged += s => Post(() => { _micState = s; SendState(); });
+        Engine.Mic.StateChanged += s => Post(() => MicChanged(s));
         Engine.Mic.Voice = OnVoice;
         _devices.ListChanged += () => Post(() => _devicesAt = Now + 600);
         _devices.DefaultChanged += speaker => Post(() =>
@@ -153,6 +153,7 @@ internal sealed partial class Show : IDisposable
         if (now >= _clockAt) { _clockAt = now + (now < _clockFast ? 60 : _playing ? 250 : 1000); SendClock(); }
         if (now >= _voiceAt) { _voiceAt = now + 33; SendVoice(); }
         if (_playing && now >= _scoreAt) { _scoreAt = now + 250; SendScore(); }
+        if (_finder is not null && now >= _finderAt) { _finderAt = now + 60; SendInputs(); }
         if (_meterClients.Count > 0 && now >= _metersAt) { _metersAt = now + 60; SendMeters(); }
         if (_devicesAt > 0 && now >= _devicesAt) { _devicesAt = 0; Send(new { type = "devices", devices = DeviceLists() }); }
         if (_nextAt > 0 && now >= _nextAt) { _nextAt = 0; PlayNext(); }
@@ -176,7 +177,7 @@ internal sealed partial class Show : IDisposable
     // ---------------------------------------------------------------- clients
 
     public void Connect(IClient c) => Post(() => { if (!_clients.Contains(c)) _clients.Add(c); });
-    public void Disconnect(IClient c) => Post(() => { _clients.Remove(c); _meterClients.Remove(c); });
+    public void Disconnect(IClient c) => Post(() => { _clients.Remove(c); _meterClients.Remove(c); if (c == _finderClient) StopFinder(); });
 
     private void Send(object message)
     {
@@ -187,7 +188,7 @@ internal sealed partial class Show : IDisposable
 
     private void Toast(string text, string kind = "info") => Send(new { type = "toast", text, kind });
 
-    /// <summary>A message from a screen: { id, cmd, ... }.</summary>
+    /// <summary>A message from a screen: { no, cmd, ... }; the reply carries the same number.</summary>
     public void Receive(IClient client, string json)
     {
         if (json.Length > 1 << 20) return;
@@ -200,7 +201,7 @@ internal sealed partial class Show : IDisposable
 
     private void Handle(IClient client, Args a)
     {
-        var id = a.Int("id", 0);
+        var id = a.Int("no", 0);
         var cmd = a.Text("cmd");
         void Reply(object? data) { if (id > 0) client.Send(Json.Text(new { type = "reply", id, ok = true, data })); }
         void Fail(string error) { if (id > 0) client.Send(Json.Text(new { type = "reply", id, ok = false, error })); else Toast(error, "error"); }
@@ -366,6 +367,7 @@ internal sealed partial class Show : IDisposable
     {
         _stop = true;
         _scan?.Dispose();
+        _finder?.Dispose();
         Phone.Dispose();
         _jobs.CompleteAdding();
         if (_thread.IsAlive) _thread.Join(2000);
