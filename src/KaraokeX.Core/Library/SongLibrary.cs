@@ -15,7 +15,7 @@ public sealed class Song
     /// <summary>Path below its folder; the three files of a NCN song are joined with "|".</summary>
     public required string File { get; init; }
 
-    internal string Norm = "", NormArtist = "", LooseText = "", GroupKey = "";
+    internal string Norm = "", NormArtist = "", LooseText = "", LooseLyric = "", GroupKey = "";
     internal int Id;
     /// <summary>Size and date of the files; 0 for songs from the old program's own list.</summary>
     internal long Stamp { get; init; }
@@ -383,6 +383,7 @@ public sealed class SongLibrary
                 s.Norm = ThaiText.Normalize(s.Title);
                 s.NormArtist = ThaiText.Normalize(s.Artist);
                 s.LooseText = ThaiText.Loose(s.Norm) + "\n" + ThaiText.Loose(s.NormArtist);
+                s.LooseLyric = ThaiText.Loose(ThaiText.Normalize(s.FirstLyric));
                 s.GroupKey = ThaiText.SongKey(s.Title, s.Artist);
             }
         });
@@ -415,7 +416,12 @@ public sealed class SongLibrary
             }
             return mine;
         }, mine => { lock (found) found.AddRange(mine); });
+        return Best(found, limit, fold);
+    }
 
+    /// <summary>Sorts what was found, best first, and folds recordings of the same song into one row.</summary>
+    private static List<SearchHit> Best(List<(int Score, Song Song)> found, int limit, bool fold)
+    {
         found.Sort((a, b) =>
         {
             var c = b.Score.CompareTo(a.Score);
@@ -446,6 +452,106 @@ public sealed class SongLibrary
         return [.. rows.Select(s => new SearchHit(s, seen[s.GroupKey].Count))];
     }
 
+    /// <summary>
+    /// For words that find nothing or almost nothing as they were typed: the keyboard was in the other language, "เพลง" stands in
+    /// front, title and singer are written in one piece, or something is misspelt. Said is what was looked for instead, empty for a likeness.
+    /// </summary>
+    public (string Said, List<SearchHit> Hits) Nearest(string query, SearchField field = SearchField.All, int limit = 30, Func<Song, bool>? filter = null)
+    {
+        query = query.Trim();
+        if (field == SearchField.Code || ThaiText.Normalize(query).Length < 2) return ("", []);
+        var other = ThaiText.OtherKeyboard(query);
+        if (other != query && ThaiText.Normalize(other).Length > 1 && Search(other, field, limit, true, filter) is { Count: > 0 } switched) return (other, switched);
+        foreach (var lead in (string[])["เพลงของ", "เพลง"])
+            if (query.StartsWith(lead, StringComparison.Ordinal) && query[lead.Length..].Trim() is { Length: > 1 } rest && Search(rest, field, limit, true, filter) is { Count: > 0 } named) return (rest, named);
+
+        var words = query.Split([' ', '\t', '/', ','], StringSplitOptions.RemoveEmptyEntries).Select(w => ThaiText.Loose(ThaiText.Normalize(w))).Where(w => w.Length > 0).Distinct().Take(6).ToArray();
+        if (words.Length == 0) return ("", []);
+        var near = words.Select(w => new Near(w)).ToArray();
+        var length = words.Sum(w => w.Length);
+        var found = new List<(int Score, Song Song)>();
+        Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, Math.Max(1, Songs.Length), 8192), () => new List<(int, Song)>(), (range, _, mine) =>
+        {
+            for (var i = range.Item1; i < Math.Min(range.Item2, Songs.Length); i++)
+            {
+                var s = Songs[i];
+                if (s.Facts.Checked == 2 || filter is not null && !filter(s)) continue;
+                var split = s.LooseText.IndexOf('\n');
+                var title = field == SearchField.Artist ? default : s.LooseText.AsSpan(0, split);
+                var artist = field == SearchField.Title ? default : s.LooseText.AsSpan(split + 1);
+                if (field == SearchField.Lyric) { title = s.LooseLyric; artist = default; }
+                if (words.Length == 1 && (InOnePiece(words[0], title, artist) || InOnePiece(words[0], artist, title))) { mine.Add((1000 - Math.Min(90, title.Length), s)); continue; }
+                var wrong = 0;
+                foreach (var n in near)
+                {
+                    var e = Math.Min(n.Errors(title), n.Errors(artist));
+                    if (e > n.Most) { wrong = -1; break; }
+                    wrong += e;
+                }
+                if (wrong >= 0) mine.Add((900 - wrong * 100 - Math.Min(90, Math.Abs(title.Length - length)), s));
+            }
+            return mine;
+        }, mine => { lock (found) found.AddRange(mine); });
+        if (found.Count == 0) return ("", []);
+        var enough = found.Max(f => f.Score) - 150; // clearly worse guesses only hide the good ones
+        found.RemoveAll(f => f.Score < enough);
+        return ("", Best(found, limit, true));
+    }
+
+    /// <summary>The words begin in one text and go on in the other: "คิดถึงยอดรัก".</summary>
+    private static bool InOnePiece(ReadOnlySpan<char> words, ReadOnlySpan<char> first, ReadOnlySpan<char> then)
+    {
+        const int least = 3;
+        if (words.Length < 2 * least || !first.Contains(words[..least], StringComparison.Ordinal) || !then.Contains(words[^least..], StringComparison.Ordinal)) return false;
+        for (var i = least; i <= words.Length - least; i++)
+        {
+            if (!first.Contains(words[..i], StringComparison.Ordinal)) return false;
+            if (!ThaiText.IsCombining(words[i]) && then.Contains(words[i..], StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>Counts how many letters are wrong, missing or too many where a word fits best into a text.</summary>
+    private readonly struct Near
+    {
+        private readonly string _word;
+        public int Most { get; }
+        public Near(string word)
+        {
+            _word = string.Concat(word.Take(40).Select(ThaiText.Sound));
+            Most = _word.Length < 4 ? 0 : _word.Length < 8 ? 1 : 2;
+        }
+
+        public int Errors(ReadOnlySpan<char> text)
+        {
+            var m = _word.Length;
+            if (text.Length < m - Most) return 99;
+            Span<int> row = stackalloc int[m + 1];
+            for (var j = 0; j <= m; j++) row[j] = j;
+            var best = row[m];
+            foreach (var raw in text)
+            {
+                var c = ThaiText.Sound(raw);
+                var corner = 0; // the word may begin anywhere in the text
+                for (var j = 1; j <= m; j++)
+                {
+                    var cost = Math.Min(corner + (_word[j - 1] == c ? 0 : 1), Math.Min(row[j], row[j - 1]) + 1);
+                    corner = row[j];
+                    row[j] = cost;
+                }
+                best = Math.Min(best, row[m]);
+                if (best == 0) break;
+            }
+            return best;
+        }
+    }
+
+    private static bool Sung(Song s, string[] loose)
+    {
+        foreach (var w in loose) if (!s.LooseLyric.Contains(w, StringComparison.Ordinal)) return false;
+        return true;
+    }
+
     private static int Score(Song s, string[] words, string[] loose, string whole, string wholeLoose, SearchField field)
     {
         if (field is SearchField.All or SearchField.Code)
@@ -454,11 +560,7 @@ public sealed class SongLibrary
             if (field == SearchField.Code) return s.Code.StartsWith(whole, StringComparison.OrdinalIgnoreCase) ? 500 - Math.Min(99, s.Code.Length) : 0;
         }
         if (field == SearchField.Lyric)
-        {
-            var lyric = ThaiText.Loose(ThaiText.Normalize(s.FirstLyric));
-            foreach (var w in loose) if (!lyric.Contains(w, StringComparison.Ordinal)) return 0;
-            return 100;
-        }
+            return Sung(s, loose) ? 100 : 0;
 
         var useTitle = field != SearchField.Artist;
         var useArtist = field != SearchField.Title;
@@ -484,7 +586,8 @@ public sealed class SongLibrary
         {
             var inTitle = useTitle && title.Contains(loose[i], StringComparison.Ordinal);
             var inArtist = useArtist && artist.Contains(loose[i], StringComparison.Ordinal);
-            if (!inTitle && !inArtist) return 0;
+            // somebody may know only the first words of the song; short ones would find half of the list
+            if (!inTitle && !inArtist) return field == SearchField.All && wholeLoose.Length > 3 && Sung(s, loose) ? 50 : 0;
             if (useTitle && s.Norm.Contains(words[i], StringComparison.Ordinal) || useArtist && s.NormArtist.Contains(words[i], StringComparison.Ordinal)) exact++;
         }
         var startsLoose = useTitle && title.StartsWith(wholeLoose, StringComparison.Ordinal);

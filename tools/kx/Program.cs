@@ -241,6 +241,13 @@ static int Search(string root, string words)
     clock.Restart();
     var hits = lib.Search(words, limit: 15);
     Console.WriteLine($"open {open:F0} ms, search {clock.Elapsed.TotalMilliseconds:F1} ms, {hits.Count} rows");
+    if (hits.Count < 4)
+    {
+        clock.Restart();
+        var (said, near) = lib.Nearest(words, limit: 8);
+        Console.WriteLine($"nearest {clock.Elapsed.TotalMilliseconds:F1} ms, \"{said}\", {near.Count} rows");
+        hits.AddRange(near);
+    }
     foreach (var h in hits) Console.WriteLine($"  {h.Song.Code,-14} {h.Song.Title} — {h.Song.Artist}  [{h.Song.Key}] x{h.Versions}");
     return 0;
 }

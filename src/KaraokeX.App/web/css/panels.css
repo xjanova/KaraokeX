@@ -51,6 +51,8 @@ mark{background:var(--main-flat);color:var(--on-main);border-radius:.2em;padding
 [data-theme=band]{--list-card:#1b1520f0;--home-text:#fff6e6;--home-soft:#dccfb5;--home-shade:0 .1rem .4rem #000c}
 .home .song .muted,.home .song .a{color:var(--soft)}
 .song{display:flex;align-items:center;gap:.8rem;padding:.42rem .8rem;transition:background .12s}
+/* rows out of sight cost nothing: a search shows a hundred of them with every letter */
+.songlist>.song{content-visibility:auto;contain-intrinsic-size:auto 3.3rem}
 .song .code{width:5.4rem;color:var(--soft);font-size:1rem}
 .song .key{width:2.6rem;text-align:center;font-weight:600}
 .song .btn.small{min-height:2.25rem}

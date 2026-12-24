@@ -1,6 +1,6 @@
 // The two big lines. Each line is one run of Thai text, so vowels and tone marks always sit where the font
 // wants them; the sung part is a second copy that is uncovered from the left.
-import { h, ui, clamp, S, ask } from './core.js'
+import { h, ui, clamp, S, ask, tell, sungOut } from './core.js'
 import { icon } from './core.js'
 
 const GAP = 6000       // a pause longer than this clears the screen
@@ -171,17 +171,29 @@ export class Lyrics {
     for (let i = 0; i < 3; i++) s.dots.children[i].classList.toggle('off', i >= on)
   }
 
+  /** The Enter key does what the button of a pause does. */
+  skip = () => { if (!this.pause.hidden) this.pause.querySelector('button')?.click() }
+
+  /** Nobody has to wait for the end of the music to see the score. */
+  outro() {
+    if (this.pauseFor === 'outro') return
+    this.pauseFor = 'outro'
+    this.pause.replaceChildren(icon('note'), h('span', 'ร้องจบแล้ว'), h('button.btn.small', { type: 'button', title: 'ดูคะแนน (Enter)', onclick: () => tell('finish') }, icon('trophy'), 'ดูคะแนนเลย'))
+    this.pause.hidden = false
+  }
+
   intermission(t) {
     const cur = this.lines[this.cursor], before = cur && cur.start > t
     const next = before ? cur : this.lines[this.cursor + 1]
     const from = before ? 0 : cur ? cur.end + 900 : 0
     const left = next ? next.start - t : 0
     const show = next && next.pause > GAP + 3000 && t > from && left > EARLY
+    if (!next && S.role === 'main' && sungOut() && S.song.duration - t > 6000) { this.outro(); return }
     if (!show) { if (!this.pause.hidden) { this.pause.hidden = true; this.pauseFor = null } return }
     if (this.pauseFor !== next) {
       this.pauseFor = next
       this.pauseLeft = h('b.num')
-      const skip = S.role === 'main' && h('button.btn.small', { type: 'button', onclick: () => ask('seek', { t: next.start - 4500 }).catch(() => {}) }, icon('skip'), 'ข้ามไปท่อนร้อง')
+      const skip = S.role === 'main' && h('button.btn.small', { type: 'button', title: 'ข้ามไปท่อนร้อง (Enter)', onclick: () => ask('seek', { t: next.start - 4500 }).catch(() => {}) }, icon('skip'), 'ข้ามไปท่อนร้อง')
       this.pause.replaceChildren(icon('note'), h('span', before ? 'ดนตรีเปิดเพลง' : 'ดนตรีบรรเลง'), this.pauseLeft)
       if (skip) this.pause.append(skip)
       this.pause.hidden = false

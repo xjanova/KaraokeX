@@ -1,5 +1,5 @@
 // The control bar at the bottom.
-import { S, h, fill, icon, iconButton, slider, on, tell, clamp, time, ui, setUi } from './core.js'
+import { S, h, fill, icon, iconButton, slider, on, tell, clamp, time, ui, setUi, leave } from './core.js'
 import { tellSoon } from './host.js'
 import * as clock from './clock.js'
 import * as sheet from './sheet.js'
@@ -16,8 +16,8 @@ seek.addEventListener('pointerup', () => { if (held !== null) tell('seek', { t: 
 seek.addEventListener('pointercancel', () => { held = null; tip.hidden = true })
 
 const play = h('button.btn.main.play', { type: 'button', onclick: () => tell(S.state.phase === 'idle' || S.state.phase === 'result' ? 'start' : 'pause') })
-const next = iconButton('next', 'เพลงต่อไป', () => tell('next'), 'next')
-const stop = iconButton('stop', 'หยุดและกลับหน้าเลือกเพลง', () => tell('stop'), 'next')
+const next = iconButton('next', 'เพลงต่อไป', () => leave('next'), 'next')
+const stop = iconButton('stop', 'หยุดและกลับหน้าเลือกเพลง', () => leave('stop'), 'next')
 const stepper = (label, cmd, down, up) => { const out = h('output'); const e = h('div.stack', h('div.label', label), h('div.step', h('button.btn', { type: 'button', 'aria-label': `ลด${label}`, onclick: () => tell(cmd, { d: down }) }, icon('minus')), out, h('button.btn', { type: 'button', 'aria-label': `เพิ่ม${label}`, onclick: () => tell(cmd, { d: up }) }, icon('plus')))); e.out = out; e.title = `ดับเบิลคลิกตัวเลขเพื่อกลับค่าเดิม`; out.addEventListener('dblclick', () => tell(cmd, { v: cmd === 'key' ? 0 : 1 })); return e }
 const key = stepper('คีย์', 'key', -1, 1), tempo = stepper('จังหวะ', 'tempo', -0.05, 0.05)
 const music = slider({ max: 1.2, value: 1, label: 'เสียงดนตรี', oninput: v => tellSoon('music', 'volume', { music: v }) })
@@ -37,7 +37,7 @@ const tools = { songs, gifts: tool('gift', 'ของขวัญ', 'gifts', '�
 const look = (ic, text, name, title) => h('button.btn.tool', { type: 'button', title, 'aria-pressed': 'false', onclick: () => setUi({ [name]: !ui(name) }) }, icon(ic), h('span', text))
 const looks = { chords: look('chord', 'คอร์ด', 'chords', 'แสดงคอร์ดเพลง (C)'), tab: look('tab', 'แท็บ', 'tab', 'แสดงแท็บกีตาร์ (T)') }
 const full = iconButton('full', 'เต็มจอ (F11)', () => tell('fullscreen'), 'ghost')
-const nextName = h('b.clip'), upnext = h('button.btn.upnext', { type: 'button', title: 'ข้ามไปร้องเพลงต่อไป', onclick: () => S.queue.length ? tell('next') : sheet.open('songs') }, icon('queue'), h('span.grow', h('small', 'เพลงต่อไป'), nextName))
+const nextName = h('b.clip'), upnext = h('button.btn.upnext', { type: 'button', title: 'ข้ามไปร้องเพลงต่อไป', onclick: () => S.queue.length ? leave('next') : sheet.open('songs') }, icon('queue'), h('span.grow', h('small', 'เพลงต่อไป'), nextName))
 const songOnly = [seek, play, next, stop, h('i.sep'), key, tempo, h('i.sep')]
 
 export const root = h('div.bar.panel', { role: 'toolbar', 'aria-label': 'แถบควบคุม' }, songOnly,
@@ -46,12 +46,15 @@ export const root = h('div.bar.panel', { role: 'toolbar', 'aria-label': 'แถ�
 // while a drawer is open the bar stays, and the words have to end above it
 new ResizeObserver(() => document.documentElement.style.setProperty('--bar-h', innerHeight - root.offsetTop + 'px')).observe(root)
 
+/** Draws a button only when it changes: a redraw under a finger loses the press. */
+const redraw = (e, key, ...kids) => { if (e.drawn !== key) { e.drawn = key; fill(e, ...kids) } }
+
 export function state() {
   const s = S.state, active = s.phase === 'singing' || s.phase === 'loading' || s.phase === 'listening', notes = active && s.phase !== 'listening' && !(s.now?.video > 0)
   for (const e of songOnly) e.hidden = !active
   for (const k in looks) looks[k].hidden = !notes
   upnext.hidden = !active && !S.queue.length
-  fill(play, icon(s.playing ? 'pause' : 'play'))
+  redraw(play, s.playing, icon(s.playing ? 'pause' : 'play'))
   play.setAttribute('aria-label', s.playing ? 'พัก' : 'เล่นต่อ')
   play.title = s.playing ? 'พัก (Space)' : 'เล่นต่อ (Space)'
   key.hidden = tempo.hidden = !notes
@@ -60,13 +63,13 @@ export function state() {
   music.set(s.music)
   micVol.set(s.mic.volume)
   const bad = mic.broken(s.mic)
-  fill(micBtn, icon(s.mic.on && !bad ? 'mic' : 'micoff'), h('span', bad ? 'ไม่มีเสียง' : s.mic.on ? 'ไมค์' : 'ปิดอยู่'))
+  redraw(micBtn, `${bad} ${s.mic.on}`, icon(s.mic.on && !bad ? 'mic' : 'micoff'), h('span', bad ? 'ไม่มีเสียง' : s.mic.on ? 'ไมค์' : 'ปิดอยู่'))
   micBtn.classList.toggle('on', !!s.mic.on && !bad)
   micBtn.classList.toggle('bad', bad)
   micBtn.title = bad ? `${mic.trouble(s.mic)} กดเพื่อหาไมค์` : (s.mic.on ? 'ปิดไมค์' : 'เปิดไมค์') + ' (M)'
   tools.live.classList.toggle('onair', S.air.on)
   tools.live.lastChild.textContent = S.air.on ? 'กำลังไลฟ์' : 'กล้อง · จอ · ไลฟ์'
-  fill(full, icon(s.full ? 'unfull' : 'full'))
+  redraw(full, !!s.full, icon(s.full ? 'unfull' : 'full'))
 }
 export function queue() {
   badge.hidden = !S.queue.length

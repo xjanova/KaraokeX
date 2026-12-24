@@ -17,6 +17,7 @@ internal sealed partial class Show
 
         // songs
         ["search"] = (_, a) => Search(a),
+        ["near"] = (_, a) => Near(a),
         ["versions"] = (_, a) => _library!.Versions(Find(a.Text("code"))).Select(s => Row(s, 1)).Take(60),
         ["browse"] = (_, _) => Browse(),
         ["favourite"] = (_, a) =>
@@ -380,11 +381,26 @@ internal sealed partial class Show
         seconds = s.Analysis.Seconds, melody = s.Analysis.Checked == 0 ? -1 : s.Analysis.HasMelody, quality = s.Analysis.Quality, lyric = s.FirstLyric,
     };
 
+    private static SearchField Field(Args a) => a.Text("field") switch { "title" => SearchField.Title, "artist" => SearchField.Artist, "code" => SearchField.Code, "lyric" => SearchField.Lyric, _ => SearchField.All };
+    private static Func<Song, bool>? Only(string filter) => filter == "melody" ? s => s.Analysis.HasMelody == 1 : null;
+
+    /// <summary>What may have been meant by words that find little or nothing.</summary>
+    private object? Near(Args a)
+    {
+        if (_library is not { } lib) return new { said = "", rows = Array.Empty<object>() };
+        var (q, field, only) = (a.Text("q", 120), Field(a), Only(a.Text("filter")));
+        return Task.Run<object?>(async () =>
+        {
+            var (said, hits) = lib.Nearest(q, field, 30, only);
+            return await OnShow(() => (object?)new { said, rows = hits.Select(h => Row(h.Song, h.Versions)).ToList() });
+        });
+    }
+
     private object? Search(Args a)
     {
         if (_library is not { } lib) throw new UserError("คลังเพลงยังเปิดไม่เสร็จ รอสักครู่นะคะ");
         var q = a.Text("q", 120);
-        var field = a.Text("field") switch { "title" => SearchField.Title, "artist" => SearchField.Artist, "code" => SearchField.Code, "lyric" => SearchField.Lyric, _ => SearchField.All };
+        var field = Field(a);
         var limit = Math.Clamp(a.Int("limit", 120), 1, 400);
         var filter = a.Text("filter");
         var codes = filter switch
@@ -400,7 +416,7 @@ internal sealed partial class Show
             if (q.Trim().Length > 0) { var set = codes.ToHashSet(StringComparer.OrdinalIgnoreCase); songs = lib.Search(q, field, limit, false, s => set.Contains(s.Code)).Select(h => h.Song); }
             return songs.Take(limit).Select(s => Row(s, 1)).ToList();
         }
-        Func<Song, bool>? only = filter == "melody" ? s => s.Analysis.HasMelody == 1 : null;
+        var only = Only(filter);
         return Task.Run<object?>(async () =>
         {
             var hits = lib.Search(q, field, limit, true, only);
@@ -599,8 +615,13 @@ internal sealed partial class Show
     internal async Task<object> PhoneSearch(string q)
     {
         if (!_set.PhoneSongs || _library is not { } lib) return Array.Empty<object>();
-        var hits = await Task.Run(() => lib.Search(q, SearchField.All, 40));
-        return hits.Select(h => new { code = h.Song.Code, title = h.Song.Title, artist = h.Song.Artist });
+        var (near, said, hits) = await Task.Run(() =>
+        {
+            if (lib.Search(q, SearchField.All, 40) is { Count: > 0 } exact) return (false, "", exact);
+            var (other, like) = lib.Nearest(q);
+            return (true, other, like);
+        });
+        return hits.Select(h => new { code = h.Song.Code, title = h.Song.Title, artist = h.Song.Artist, near, said });
     }
 
     internal Task PhoneBook(Caller c, string code) => OnShow(() =>
