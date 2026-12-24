@@ -59,7 +59,8 @@ export const bare = () => ['camera', 'band'].includes(scene())
 
 /** Which parts are on stage: the melody lane, the chords, the tablature. */
 export function parts() {
-  const song = S.song, any = !!song && song.chords?.length > 0 && (ui('chords') || ui('tab')) && !bare()
+  // not S.song: that one stays the last song until the next one has arrived, when the lane and the strip are already empty
+  const song = strip.song, any = !!song && song.chords?.length > 0 && (ui('chords') || ui('tab')) && !bare()
   laneBox.hidden = !ui('lane') || !song?.exact || (any && low()) || bare()
   stripBox.hidden = !any
   card.hidden = !ui('songcard')

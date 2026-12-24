@@ -223,7 +223,7 @@ internal sealed partial class Show : IDisposable
         {
             if (!_commands.TryGetValue(cmd, out var run)) { Fail("ไม่รู้จักคำสั่งนี้"); return; }
             var result = run(client, a);
-            if (result is Task<object?> later) later.ContinueWith(t => Post(() => { if (t.IsFaulted) Broken(t.Exception!.InnerException ?? t.Exception!); else Reply(t.Result); }), TaskScheduler.Default);
+            if (result is Task<object?> later) later.ContinueWith(t => Post(() => { if (t.IsFaulted) Broken(t.Exception!.InnerException ?? t.Exception!); else Reply(t.IsCanceled ? null : t.Result); }), TaskScheduler.Default);
             else Reply(result);
         }
         catch (UserError e) { Fail(e.Message); }
