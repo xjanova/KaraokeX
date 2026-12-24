@@ -94,6 +94,7 @@ internal sealed partial class Show : IDisposable
         _site = new Site(options.Site);
         foreach (var f in _set.Folders) SoundSetup.FindFonts(_set.Sound, f);
         SoundSetup.AddOwn(_set.Sound);
+        if (!_set.OwnFont && SoundSetup.OfferOwn(_set.Sound)) { _set.OwnFont = true; Touch(); }
         foreach (var p in _set.Profiles) SoundSetup.AddOwn(p.Sound);
         _bank = _fonts.Build(_set.Sound);
 
@@ -222,7 +223,7 @@ internal sealed partial class Show : IDisposable
         {
             if (!_commands.TryGetValue(cmd, out var run)) { Fail("ไม่รู้จักคำสั่งนี้"); return; }
             var result = run(client, a);
-            if (result is Task<object?> later) later.ContinueWith(t => Post(() => { if (t.IsFaulted) Broken(t.Exception!.InnerException ?? t.Exception!); else Reply(t.Result); }), TaskScheduler.Default);
+            if (result is Task<object?> later) later.ContinueWith(t => Post(() => { if (t.IsFaulted) Broken(t.Exception!.InnerException ?? t.Exception!); else Reply(t.IsCanceled ? null : t.Result); }), TaskScheduler.Default);
             else Reply(result);
         }
         catch (UserError e) { Fail(e.Message); }

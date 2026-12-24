@@ -513,7 +513,7 @@ internal sealed partial class Show
         {
             Engine.StopSounds();
             Engine.PlaySound(SoundSetup.Preview(_fonts.Build(sound), drum, number, sound.Tune), 1.2f);
-            return null;
+            return (object?)null; // a bare null counts as "no task", which ends as cancelled
         });
     }
 

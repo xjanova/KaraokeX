@@ -59,12 +59,10 @@ internal sealed class CameraServer(Show show) : LanServer(show, 5825, 200_000)
     protected override X509Certificate2 Certificate() => HomeCertificate.Get(Show.Options.Data, Addresses());
 
     /// <summary>Something for one phone.</summary>
-    public void Say(string mark, object data) { if (_lines.TryGetValue(mark, out var l)) l.Add(Json.Text(data)); }
+    public void Say(string mark, string text) { if (_lines.TryGetValue(mark, out var l)) l.Add(text); }
 
     /// <summary>Milliseconds since the phone was last heard; a phone that nobody knows was never heard.</summary>
     public long Silence(string mark) => _lines.TryGetValue(mark, out var l) ? Environment.TickCount64 - Volatile.Read(ref l.Seen) : long.MaxValue;
-
-    public void Forget(string mark) => _lines.TryRemove(mark, out _);
 
     protected override void Map(WebApplication app)
     {

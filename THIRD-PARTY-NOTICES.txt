@@ -1,6 +1,13 @@
 KaraokeX uses the work of others. Thank you.
 
 ----------------------------------------------------------------------------------------------------
+XMAN Karaoke GM SoundFont (sounds\XMAN-Karaoke-GM.sf2), (c) 2026 XMAN Studio
+Contains changed recordings by Alexander Holm, Bengt Nilsson, Greg Sullivan, Jeff Learman, MTG, Wilkinson Audio and
+Lars Muldjord / DrumGizmo.org under Creative Commons Attribution, and recordings others gave freely (CC0).
+The full list is in sounds\XMAN-Karaoke-GM-ATTRIBUTION.txt
+A build from the source code alone does not have this SoundFont.
+
+----------------------------------------------------------------------------------------------------
 GeneralUser GS 2.0.3 (sounds\GeneralUser-GS.sf2) by S. Christian Collins
 https://www.schristiancollins.com/generaluser
 Unchanged. Its licence is in sounds\GeneralUser-GS-LICENSE.txt

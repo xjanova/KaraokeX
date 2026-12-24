@@ -148,6 +148,8 @@ public sealed class Settings
 
     public SoundSettings Sound { get; set; } = new();
     public List<SoundProfile> Profiles { get; set; } = [];
+    /// <summary>Our own SoundFont was offered in place of the older one. Once only: who goes back to the older one keeps it.</summary>
+    public bool OwnFont { get; set; }
 
     public List<Singer> Singers { get; set; } = [];
     public string Singer { get; set; } = "";

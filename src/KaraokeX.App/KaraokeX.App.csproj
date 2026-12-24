@@ -31,4 +31,12 @@
     <Content Include="..\..\LICENSE.txt;..\..\THIRD-PARTY-NOTICES.txt" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="web\**\*" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <!-- our own SoundFont is too big for GitHub; a build without this folder plays with GeneralUser GS alone -->
+  <PropertyGroup Condition="'$(XmanFont)' == ''">
+    <XmanFont>D:\Code\KaraokeX-soundfont</XmanFont>
+  </PropertyGroup>
+  <ItemGroup Condition="Exists('$(XmanFont)\out\XMAN-Karaoke-GM.sf2')">
+    <Content Include="$(XmanFont)\out\XMAN-Karaoke-GM.sf2" Link="sounds\XMAN-Karaoke-GM.sf2" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <Content Include="$(XmanFont)\ATTRIBUTION.txt" Link="sounds\XMAN-Karaoke-GM-ATTRIBUTION.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>

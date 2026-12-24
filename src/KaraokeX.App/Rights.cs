@@ -12,7 +12,12 @@ namespace KaraokeX.App;
 internal sealed record Rights(string[] Features, string[] Packs, DateTimeOffset Until)
 {
     /// <summary>Public half of the site's signing key (GET /api/v1/karaokex/key).</summary>
-    private const string SiteKey = "";
+    private const string SiteKey = """
+        -----BEGIN PUBLIC KEY-----
+        MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEqdWApxrajftPJH437yFLFrcNf7vu
+        kMMV2vT6n96nPcblvKst448fqmKqj1pUf/XbO9gJF/VLs8GAMfwIXDpGHg==
+        -----END PUBLIC KEY-----
+        """;
 
     public bool Has(string feature) => Features.Contains(feature);
 

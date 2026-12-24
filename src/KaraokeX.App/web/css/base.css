@@ -143,6 +143,8 @@ select option{background:var(--menu);color:var(--menu-text)}
 .count i.off{transform:scale(0);opacity:0}
 .break{position:absolute;left:50%;bottom:0;transform:translateX(-50%);display:flex;align-items:center;gap:1rem;padding:.5rem 1.3rem;font-size:1.15rem;pointer-events:auto;animation:fade .4s;white-space:nowrap}
 .titlecard{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;gap:.6rem;pointer-events:none;transition:opacity .6s,transform .6s}
+/* chords and tablature reach into the middle: there the title stands where the words will be */
+@container stage (min-aspect-ratio:.8){:is(.with-chords,.with-tab) .titlecard{top:calc(var(--lane-top) + var(--lane-h) + var(--strip-gap) + var(--strip-h));bottom:max(var(--words-bottom),var(--over,0px))}}
 .titlecard.bye{opacity:0;transform:scale(1.06)}
 .titlecard .t{font-family:var(--ly-font);font-weight:700;font-size:calc(var(--ly)*1.15);line-height:1.5;color:var(--ly-fill);-webkit-text-stroke:var(--ly-stroke-w) var(--ly-stroke);paint-order:stroke fill;text-shadow:var(--ly-shadow);animation:pop .6s;max-width:92cqw}
 .titlecard .s{font-size:calc(var(--ly)*.5);font-weight:600;color:var(--ly-fill);-webkit-text-stroke:calc(var(--ly-stroke-w)*.5) var(--ly-stroke);paint-order:stroke fill;animation:rise .7s .15s both}
@@ -184,20 +186,24 @@ select option{background:var(--menu);color:var(--menu-text)}
 }
 
 /* ---------- control bar */
-.bar{position:absolute;left:.9rem;right:.9rem;bottom:.8rem;z-index:30;padding:.75rem 1.1rem;display:flex;align-items:center;gap:1rem;transition:transform .35s,opacity .35s}
+.bar{position:absolute;left:.9rem;right:.9rem;bottom:.8rem;z-index:30;padding:.75rem 1.1rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1rem;transition:transform .35s,opacity .35s}
+/* during a song every button is there: the sliders and the next song share what the buttons leave */
+body:not([data-phase=idle],[data-phase=result]) .bar{gap:.6rem}
+.bar>*{flex-shrink:0}
 .bar.away{transform:translateY(130%);opacity:0;pointer-events:none}
 .bar .sep{width:.1rem;align-self:stretch;margin:.4rem 0;background:var(--line)}
 .bar .btn.play{width:3.9rem;height:3.6rem;font-size:1.5rem;padding:0}
 .bar .btn.next{width:3.5rem;height:3.6rem;font-size:1.3rem;padding:0}
 .bar .label{font-size:.78rem;color:var(--soft);line-height:1.1;text-align:center}
-.bar .tool{flex-direction:column;gap:.15rem;min-height:3.6rem;padding:.3rem .8rem;font-size:.86rem}
+.bar .tool{flex-direction:column;gap:.15rem;min-height:3.6rem;padding:.3rem .65rem;font-size:.86rem}
 .bar .tool svg.i{font-size:1.35rem}
-.bar .vol{display:flex;align-items:center;gap:.5rem}
-.bar .vol input{width:clamp(5rem,8vw,11rem)}
-.bar .upnext{margin-left:auto;display:flex;align-items:center;gap:.7rem;max-width:21rem;min-width:9rem;padding:.4rem .9rem;min-height:3.6rem;justify-content:flex-start;text-align:left}
+.bar .vol{display:flex;align-items:center;gap:.5rem;flex:1 1 auto;max-width:10.4rem}
+.bar div.vol{max-width:14rem}
+.bar .vol input{flex:1 1 4.5rem;width:4.5rem;min-width:0}
+.bar .upnext{margin-left:auto;display:flex;align-items:center;gap:.7rem;flex:1 1 9rem;max-width:max-content;min-width:9rem;padding:.4rem .9rem;min-height:3.6rem;justify-content:flex-start;text-align:left}
+.bar .upnext .grow{max-width:17rem}
 .bar .upnext b{display:block}
 .bar .upnext small{display:block;color:var(--soft);font-weight:400;line-height:1.2}
-body:is([data-phase=idle],[data-phase=result]) .bar{justify-content:center}
 body:is([data-phase=idle],[data-phase=result]) .bar .upnext{margin-left:3rem}
 .bar .badge{position:absolute;top:-.35rem;right:-.35rem;min-width:1.35rem;height:1.35rem;padding:0 .35rem;border-radius:1rem;background:var(--badge);color:#fff;font-size:.8rem;display:grid;place-items:center}
 .seekline{position:absolute;left:1.6rem;right:1.6rem;top:-.42rem;height:1.1rem;cursor:pointer;display:flex;align-items:center;touch-action:none}
@@ -207,9 +213,8 @@ body:is([data-phase=idle],[data-phase=result]) .bar .upnext{margin-left:3rem}
 .seekline .tip{position:absolute;bottom:1.3rem;transform:translateX(-50%);background:var(--menu);color:var(--menu-text);border-radius:.6rem;padding:.15rem .6rem;font-size:.9rem;overflow:visible;height:auto;width:auto}
 .micmeter{width:.42rem;height:2.4rem;border-radius:1rem;background:var(--track);overflow:hidden;position:relative}
 .micmeter i{position:absolute;inset:0;background:linear-gradient(0deg,#33d17a 60%,#ffd43b 82%,#ff5a4f);transform-origin:0 100%;transform:scaleY(0)}
-@media (max-width:1500px){.bar{gap:.7rem}.bar .upnext{max-width:14rem}}
 @media (orientation:portrait),(max-width:1180px){
- .bar{flex-wrap:wrap;justify-content:center;gap:.6rem}
+ .bar{gap:.6rem}
  .bar .sep{display:none}
  .bar .upnext{margin-left:0}
 }
