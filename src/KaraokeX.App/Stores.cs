@@ -17,6 +17,15 @@ public sealed class Performance
     public bool Sang { get; set; }
 }
 
+/// <summary>Somebody who sent gifts on one evening.</summary>
+public sealed class Giver
+{
+    public DateTime At { get; set; }
+    public string Name { get; set; } = "";
+    public int Avatar { get; set; }
+    public int Points { get; set; }
+}
+
 public sealed class SongPrefs
 {
     public int Key { get; set; }
@@ -32,10 +41,12 @@ public sealed class Memory
     public List<QueueItem> Queue { get; set; } = [];
     /// <summary>Song files of XMAN Studio that were downloaded already.</summary>
     public List<int> Xman { get; set; } = [];
+    public List<Giver> Givers { get; set; } = [];
 
     public void Repair()
     {
-        Favourites ??= []; History ??= []; Songs ??= []; Queue ??= []; Xman ??= [];
+        Favourites ??= []; History ??= []; Songs ??= []; Queue ??= []; Xman ??= []; Givers ??= [];
+        if (Givers.Count > 1000) Givers.RemoveRange(0, Givers.Count - 1000);
         if (History.Count > 3000) History.RemoveRange(0, History.Count - 3000);
     }
 
@@ -46,6 +57,17 @@ public sealed class Memory
     {
         var today = Night(DateTime.Now);
         return [.. History.Where(p => p.Sang && Night(p.At) == today).OrderByDescending(p => p.Total).ThenByDescending(p => p.Gifts).ThenBy(p => p.At).Take(limit)];
+    }
+
+    public List<Giver> GiversTonight() { var today = Night(DateTime.Now); return [.. Givers.Where(g => Night(g.At) == today).OrderByDescending(g => g.Points)]; }
+
+    public void Gave(string name, int avatar, int points)
+    {
+        var g = GiversTonight().Find(x => x.Name == name);
+        if (g is null) Givers.Add(g = new Giver { Name = name });
+        g.At = DateTime.Now;
+        g.Avatar = avatar;
+        g.Points = (int)Math.Min(1_000_000_000L, (long)g.Points + points);
     }
 }
 

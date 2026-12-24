@@ -35,7 +35,7 @@ export function close(swap) {
 export const toggle = name => current?.name === name ? close() : open(name)
 
 export function place() {
-  const app = document.getElementById('app').style, upright = innerHeight > innerWidth
+  const app = document.documentElement.style, upright = innerHeight > innerWidth
   let right = 0, bottom = 0
   if (current) {
     const below = current.side === 'bottom' || upright

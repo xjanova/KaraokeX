@@ -96,6 +96,32 @@ public sealed class Singer
     public int Avatar { get; set; }
 }
 
+/// <summary>What one screen shows. It follows the look of the main window except for the settings kept here.</summary>
+public sealed class ScreenSetup
+{
+    /// <summary>"main", or the id of a monitor.</summary>
+    public string Id { get; set; } = "";
+    /// <summary>Name of the monitor when it was last seen.</summary>
+    public string Name { get; set; } = "";
+    public bool On { get; set; }
+    /// <summary>Owned by the interface, like <see cref="Settings.Ui"/>.</summary>
+    public JsonObject Ui { get; set; } = [];
+}
+
+/// <summary>A camera that may come on stage: one on this PC, or a phone that scanned the code.</summary>
+public sealed class CameraSetup
+{
+    public string Id { get; set; } = "";
+    public string Name { get; set; } = "";
+    /// <summary>The number the browser gives a camera of this PC, and its name in Windows; both empty for a phone.</summary>
+    public string Device { get; set; } = "";
+    public string Label { get; set; } = "";
+    /// <summary>On stage, wherever a screen shows cameras.</summary>
+    public bool On { get; set; }
+    /// <summary>Background, mirror, light; owned by the interface.</summary>
+    public JsonObject Look { get; set; } = [];
+}
+
 public sealed class Settings
 {
     /// <summary>Where the songs are, in the order they are read.</summary>
@@ -138,12 +164,20 @@ public sealed class Settings
 
     public bool PhoneSongs { get; set; } = true;
     public string PhoneToken { get; set; } = "";
-    public int Stage { get; set; } = -1;
+
+    public List<ScreenSetup> Screens { get; set; } = [];
+    public List<CameraSetup> Cameras { get; set; } = [];
+    /// <summary>A phone that scans the camera code comes on stage at once, without asking here.</summary>
+    public bool CameraAtOnce { get; set; } = true;
 
     public void Repair()
     {
         Folders ??= []; Ui ??= []; Sound ??= new(); Sound.Repair(); Mic ??= new(); Profiles ??= []; Singers ??= [];
         foreach (var p in Profiles) { p.Sound ??= new(); p.Sound.Repair(); }
+        Screens ??= []; Cameras ??= [];
+        Screens.RemoveAll(s => s?.Id is not { Length: > 0 }); Cameras.RemoveAll(c => c?.Id is not { Length: > 0 });
+        foreach (var s in Screens) { s.Ui ??= []; s.Name ??= ""; }
+        foreach (var c in Cameras) { c.Look ??= []; c.Name ??= ""; c.Device ??= ""; c.Label ??= ""; }
         Music = Fix(Music, 0, 1.5f, 1); Master = Fix(Master, 0, 1, 0.85f); Sfx = Fix(Sfx, 0, 1.5f, 0.7f); Guide = Fix(Guide, 0, 1.5f, 0.45f);
         SpeakerDelay = Fix(SpeakerDelay, 0, 1, 0); MicFloor = Fix(MicFloor, -80, -15, -50);
         Coins = Math.Clamp(Coins, 0, 9_999_999);

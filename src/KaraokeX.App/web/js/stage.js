@@ -1,5 +1,5 @@
 // The singing screen: song card, score, melody lane, words, gifts coming in.
-import { S, h, fill, on, ui, withBand, clamp, avatar, giftImage, icon, main } from './core.js'
+import { S, h, fill, on, ui, withBand, low, scene, clamp, avatar, giftImage, icon, main } from './core.js'
 import { Lyrics } from './lyrics.js'
 import { Lane } from './lane.js'
 import { Strip } from './strip.js'
@@ -45,8 +45,8 @@ export function size() {
   const w = root.clientWidth, hh = root.clientHeight
   if (!w) return
   const upright = w / hh < 0.8
-  const chords = !stripBox.hidden && ui('chords'), tab = !stripBox.hidden && ui('tab'), room = upright || hh < 500 || withBand() ? (chords ? 0.9 : 1) : chords && tab ? 0.74 : chords ? 0.82 : tab ? 0.8 : 1
-  const base = Math.min(w * (upright ? 0.086 : 0.069), hh * (hh < 500 ? 0.17 : upright ? 0.06 : withBand() ? 0.112 : 0.128) * room)
+  const chords = !stripBox.hidden && ui('chords'), tab = !stripBox.hidden && ui('tab'), room = upright || hh < 500 || low() ? (chords ? 0.9 : 1) : chords && tab ? 0.74 : chords ? 0.82 : tab ? 0.8 : 1
+  const base = Math.min(w * (upright ? 0.086 : 0.069), hh * (hh < 500 ? 0.17 : upright ? 0.06 : withBand() ? 0.112 : S.face ? 0.096 : 0.128) * room)
   root.style.setProperty('--ly', (base * ui('lyricSize')).toFixed(1) + 'px')
   words.classList.toggle('center', !!ui('lyricCenter') || w / hh < 1.45)
   lane.resize()
@@ -54,11 +54,18 @@ export function size() {
   lyrics.refit()
 }
 
+/** The camera or the band alone: gifts still come in, the words are on another screen. */
+export const bare = () => ['camera', 'band'].includes(scene())
+
 /** Which parts are on stage: the melody lane, the chords, the tablature. */
 export function parts() {
-  const song = S.song, any = !!song && song.chords?.length > 0 && (ui('chords') || ui('tab'))
-  laneBox.hidden = !ui('lane') || !song?.exact || (any && withBand())
+  const song = S.song, any = !!song && song.chords?.length > 0 && (ui('chords') || ui('tab')) && !bare()
+  laneBox.hidden = !ui('lane') || !song?.exact || (any && low()) || bare()
   stripBox.hidden = !any
+  card.hidden = !ui('songcard')
+  score.hidden = !ui('score')
+  feed.hidden = !ui('feed')
+  root.classList.toggle('bare', bare())
   root.classList.toggle('nolane', laneBox.hidden)
   for (const [c, on] of [['with-chords', any && ui('chords')], ['with-tab', any && ui('tab')]]) root.classList.toggle(c, !!on)
   strip.change()
@@ -93,6 +100,7 @@ export function load(song) {
 export function state() {
   const s = S.state, singing = (s.phase === 'singing' || s.phase === 'loading') && !video.showing()
   video.state()
+  root.classList.toggle('rest', s.phase !== 'singing' && s.phase !== 'loading')
   if (S.song && strip.song && strip.key !== s.key) { strip.key = s.key; parts() }
   key.textContent = s.key > 0 ? `+${s.key}` : String(s.key)
   tempo.textContent = S.song?.bpm ? String(Math.round(S.song.bpm * s.tempo)) : `${Math.round(s.tempo * 100)}%`
@@ -159,11 +167,11 @@ on('gift', m => {
   feed.prepend(e)
   while (feed.children.length > 4) feed.lastChild.remove()
   setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 500) }, 9000)
-  fx.gift(m.gift, m.count)
+  if (ui('gifts') && !video.showing()) fx.gift(m.gift, m.count) // a film moves aside for the card instead
 })
 
 export function frame(t, dt) {
-  if (root.hidden) return
+  if (root.hidden || bare() && !ui('score')) return
   if (titleCard.firstChild && t > titleUntil) { titleCard.classList.add('bye'); if (t > titleUntil + 900) titleCard.replaceChildren() }
   if (t < titleUntil && t < (lyrics.lines[0]?.start ?? 1e9) - 3200) { if (lyrics.shown[0] || lyrics.shown[1]) lyrics.clear() } else lyrics.frame(t)
   if (!laneBox.hidden) lane.draw(t, dt)

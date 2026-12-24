@@ -1,0 +1,46 @@
+/* The phone as a camera. This page also lives on the XMAN Studio site, so it brings everything with it. */
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{background:#0a0818;color:#f4f1ff;font:400 1.05rem/1.55 Mitr,'Noto Sans Thai','Leelawadee UI',sans-serif;overflow:hidden;-webkit-text-size-adjust:100%}
+#app{height:100%}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45}
+:focus-visible{outline:.18rem solid #7df3ff;outline-offset:.15rem}
+svg{width:1.7rem;height:1.7rem;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:block}
+svg .f{fill:currentColor;stroke:none}
+.start{height:100%;display:grid;align-content:safe center;justify-items:center;gap:1rem;padding:calc(1.2rem + env(safe-area-inset-top)) 1.4rem calc(1.2rem + env(safe-area-inset-bottom));text-align:center;overflow:auto;background:radial-gradient(90% 50% at 50% 0,#4a2fa8,#0a0818 75%)}
+.start>*{max-width:26rem}
+.start .sign{width:6rem;height:6rem;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,#1ee3ff,#ff2fd0);color:#0a0818}
+.start .sign svg{width:3rem;height:3rem}
+h1{font-size:1.5rem;font-weight:600;line-height:1.35}
+.soft{color:#c4bde8;font-size:.98rem}
+label{display:grid;gap:.3rem;width:100%;text-align:left}
+input{width:100%;min-height:3.2rem;padding:.4rem 1rem;border-radius:.9rem;border:.1rem solid #8f82e0;background:#ffffff14;font-size:1.1rem}
+input::placeholder{color:#bdb7e0;opacity:1}
+.go{min-height:3.6rem;width:100%;padding:.4rem 1.4rem;border-radius:1rem;background:linear-gradient(180deg,#1ee3ff,#0a93d6);color:#04121f;font-weight:600;font-size:1.2rem}
+.bad{background:#7c1020;border-radius:.9rem;padding:.7rem 1rem}
+.live{position:fixed;inset:0;background:#000}
+.live video{width:100%;height:100%;object-fit:contain;display:block}
+.live.front video{transform:scaleX(-1)}
+.live::after{content:'';position:absolute;inset:0;border:.4rem solid transparent;pointer-events:none;transition:border-color .3s}
+.live.air::after{border-color:#ff3b4e}
+.pill{position:absolute;left:50%;top:calc(1rem + env(safe-area-inset-top));transform:translateX(-50%);display:flex;align-items:center;gap:.55rem;padding:.45rem 1.1rem;border-radius:2rem;background:#000b;font-weight:500;width:max-content;max-width:94vw}
+.pill i{width:.8rem;height:.8rem;border-radius:50%;background:#ffc83d;flex:none}
+.pill.ok i{background:#38d98a}
+.pill.air{background:#d81f35}
+.pill.air i{background:#fff;animation:blink 1.4s infinite}
+.pill.off i{background:#ff7b8a}
+@keyframes blink{50%{opacity:.25}}
+.tip{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(8.6rem + env(safe-area-inset-bottom));background:#000a;border-radius:.9rem;padding:.4rem 1rem;font-size:.95rem;text-align:center;width:max-content;max-width:88vw}
+.keys{position:absolute;inset:auto 0 0;display:flex;justify-content:center;align-items:flex-start;gap:1.6rem;padding:1rem 1rem calc(1.2rem + env(safe-area-inset-bottom));background:linear-gradient(0deg,#000c,#0000)}
+.keys button{display:grid;justify-items:center;gap:.35rem;font-size:.9rem;min-width:4.6rem}
+.keys span{width:3.9rem;height:3.9rem;border-radius:50%;display:grid;place-items:center;background:#ffffff2e;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.keys .stop span{background:#d81f35}
+.keys [aria-pressed=true] span{background:#fff;color:#111}
+@media (orientation:landscape){
+ .keys{inset:0 0 0 auto;flex-direction:column;justify-content:center;align-items:center;gap:1.1rem;padding:1rem calc(1rem + env(safe-area-inset-right)) 1rem 1.4rem;background:linear-gradient(270deg,#000b,#0000)}
+ .tip{display:none}
+ .start .sign{display:none}
+}

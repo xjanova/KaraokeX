@@ -1,0 +1,204 @@
+// A phone as a camera for the karaoke screens. The page lives in two places: on the PC itself (https with the PC's own
+// certificate) and on the XMAN Studio site (data-api and data-room on <html>). Both take the same letter, "this is what
+// I say, give me what came after number n", and answer with messages from the karaoke program. Only these few words go
+// through them; the picture goes straight to the screens in the same house.
+const place = document.documentElement.dataset, api = place.api || 'link', room = place.room || ''
+const app = document.getElementById('app')
+
+const I = {
+  camera: '<rect x="2.500" y="6" width="13" height="12" rx="2.500"/><path d="M15.500 10.500 21.500 7v10l-6-3.500z"/>',
+  flip: '<path d="M4 9a8 8 0 0 1 14.500-2M20 4v4h-4M20 15a8 8 0 0 1-14.500 2M4 20v-4h4"/>',
+  light: '<path d="M8 3h8v4l-2 3v11h-4V10L8 7zM8 7h8"/>',
+  stop: '<rect class="f" x="6" y="6" width="12" height="12" rx="2"/>',
+}
+const icon = name => { const t = document.createElement('template'); t.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${I[name]}</svg>`; return t.content.firstChild }
+function h(tag, props, ...kids) {
+  const [name, ...cls] = tag.split('.'), e = document.createElement(name)
+  e.className = cls.join(' ')
+  for (const k in props) if (props[k] != null) k.startsWith('on') ? e.addEventListener(k.slice(2), props[k]) : k in e ? e[k] = props[k] : e.setAttribute(k, props[k])
+  e.append(...kids.flat().filter(x => x != null && x !== false))
+  return e
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms))
+const kept = { get: k => { try { return localStorage.getItem(k) } catch { return null } }, set: (k, v) => { try { localStorage.setItem(k, v) } catch { /* private window */ } } }
+
+// who this phone is: a secret between it and the program, so that nobody else can speak for it
+const fresh = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('')
+const me = kept.get('kx-cam') ?? fresh()
+kept.set('kx-cam', me)
+
+// scanning twice opens this page twice on one phone; the page that opened the camera last goes on
+const twin = self.BroadcastChannel && new BroadcastChannel('kx-cam')
+if (twin) twin.onmessage = () => { if (stream && !over) end('กล้องนี้ย้ายไปแท็บที่เปิดล่าสุดแล้ว ปิดแท็บนี้ได้เลย') }
+
+let stream = null, facing = kept.get('kx-cam-side') === 'environment' ? 'environment' : 'user', name = kept.get('kx-cam-name') ?? ''
+let air = false, over = '', lost = 0, view = null
+const peers = new Map()
+
+// ---------------------------------------------------------------- the camera
+
+const reasons = {
+  NotAllowedError: 'เบราว์เซอร์ยังไม่ได้รับอนุญาตให้ใช้กล้อง กดอนุญาต แล้วลองใหม่ ถ้าไม่มีหน้าต่างถาม ให้เปิดสิทธิ์กล้องของเบราว์เซอร์ในการตั้งค่ามือถือ',
+  NotFoundError: 'ไม่พบกล้องในเครื่องนี้', NotReadableError: 'กล้องถูกแอปอื่นใช้อยู่ ปิดแอปนั้นก่อน แล้วลองใหม่',
+}
+async function openCamera() {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('แอปที่เปิดหน้านี้อยู่ใช้กล้องไม่ได้ เปิดลิงก์นี้ด้วย Chrome หรือ Safari แทนนะคะ')
+  stream?.getTracks().forEach(t => t.stop()) // most phones have only one camera open at a time
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } }) }
+  catch (e) { throw new Error(reasons[e.name] ?? 'เปิดกล้องไม่ได้ ลองใหม่อีกครั้งนะคะ') }
+  const track = stream.getVideoTracks()[0]
+  track.contentHint = 'motion'
+  track.onended = () => { if (!document.hidden && !over) again() }
+  // what the phone really opened: some have no camera on the wanted side
+  facing = track.getSettings().facingMode || facing
+  for (const pc of peers.values()) pc.getSenders()[0]?.replaceTrack(track).catch(() => {})
+}
+async function again() { try { await openCamera(); live() } catch (e) { start(e.message) } }
+
+let lock = null
+async function stayAwake() { try { lock = await navigator.wakeLock?.request('screen') } catch { /* low battery */ } }
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !stream || over) return
+  stayAwake()
+  const t = stream.getVideoTracks()[0]
+  if (t.readyState === 'ended' || t.muted) again()
+})
+
+// ---------------------------------------------------------------- one connection for each screen that shows this phone
+
+function drop(peer) { const pc = peers.get(peer); peers.delete(peer); if (pc) { pc.onconnectionstatechange = null; pc.close() } paint() }
+const gathered = pc => new Promise(done => {
+  const look = () => { if (pc.iceGatheringState === 'complete') done() }
+  pc.addEventListener('icegatheringstatechange', look)
+  setTimeout(done, 1500)
+  look()
+})
+async function send(peer) {
+  drop(peer)
+  if (peers.size >= 6 || !stream) return
+  const pc = new RTCPeerConnection()
+  peers.set(peer, pc)
+  pc.addTrack(stream.getVideoTracks()[0], stream)
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') { say({ t: 'gone', peer }); drop(peer) } paint() }
+  await pc.setLocalDescription(await pc.createOffer())
+  await gathered(pc)
+  if (peers.get(peer) === pc) say({ t: 'offer', peer, sdp: pc.localDescription.sdp })
+}
+async function answered(peer, sdp) {
+  const pc = peers.get(peer)
+  if (!pc || pc.signalingState !== 'have-local-offer') return
+  await pc.setRemoteDescription({ type: 'answer', sdp })
+  const sender = pc.getSenders()[0], p = sender.getParameters()
+  if (p.encodings?.[0]) { p.encodings[0].maxBitrate = 5_000_000; p.degradationPreference = 'balanced'; await sender.setParameters(p).catch(() => {}) }
+}
+
+// ---------------------------------------------------------------- talking with the program
+
+let out = [], after = 0, count = 0, waiting = null, talking = false
+/** Numbered, so that a sentence that arrives twice is heard once. */
+function say(m) { count = Math.max(count + 1, Date.now()); out.push(JSON.stringify({ ...m, n: count })); waiting?.abort() }
+
+async function talk() {
+  if (talking) return
+  talking = true
+  while (!over) {
+    const now = out
+    out = []
+    let pause = 0
+    try {
+      waiting = now.length ? null : new AbortController()
+      const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ room, me, after, send: now }), signal: waiting?.signal })
+      waiting = null
+      if (r.status === 404) { end('QR นี้หมดอายุแล้ว สแกนใหม่จากจอคาราโอเกะนะคะ'); break }
+      if (!r.ok) { const e = await r.json().catch(() => ({})); if (r.status === 400 && e.error) { end(e.error); break } throw new Error(String(r.status)) }
+      const { data } = await r.json()
+      if (lost) { lost = 0; paint() }
+      for (const m of data.messages) await heard(JSON.parse(m.data)).catch(e => console.error(e))
+      after = data.after
+      pause = data.interval || 0
+    } catch (e) {
+      waiting = null
+      out = [...now, ...out]
+      if (e.name === 'AbortError') continue // there is something to say
+      lost++
+      paint()
+      pause = Math.min(5000, 700 * lost)
+    }
+    if (pause) await sleep(pause)
+  }
+  talking = false
+}
+
+async function heard(m) {
+  if (m.t === 'who') hello()
+  else if (m.t === 'want') await send(m.peer)
+  else if (m.t === 'answer') await answered(m.peer, m.sdp)
+  else if (m.t === 'drop') drop(m.peer)
+  else if (m.t === 'air') { air = !!m.on; paint() }
+  else if (m.t === 'full') end('ตอนนี้มีกล้องต่ออยู่เต็มแล้ว ให้เจ้าของเครื่องเอากล้องที่ไม่ใช้ออกก่อน')
+  else if (m.t === 'end') end('เจ้าของเครื่องปิดกล้องนี้แล้ว ขอบคุณค่ะ')
+}
+function hello() { say({ t: 'hello', name }); size() }
+function size() { const s = stream?.getVideoTracks()[0]?.getSettings(); if (s?.width) say({ t: 'size', w: s.width, h: s.height }) }
+addEventListener('pagehide', () => { if (stream && !over) navigator.sendBeacon?.(api, new Blob([JSON.stringify({ room, me, after, send: [JSON.stringify({ t: 'bye', n: Date.now() + 1 })] })], { type: 'application/json' })) })
+addEventListener('pageshow', e => { if (e.persisted && stream && !over) { hello(); talk() } })
+
+// ---------------------------------------------------------------- what the phone shows
+
+function start(problem) {
+  view = null
+  const field = h('input', { type: 'text', maxLength: 24, placeholder: 'เช่น กล้องหน้าเวที', value: name, autocomplete: 'off' })
+  const go = h('button.go', { type: 'button', onclick: async () => {
+    go.disabled = true
+    name = field.value.trim()
+    kept.set('kx-cam-name', name)
+    over = ''
+    try { await openCamera(); twin?.postMessage(1); live(); hello(); talk() } catch (e) { start(e.message) }
+  } }, problem ? 'ลองใหม่' : 'เปิดกล้อง')
+  app.replaceChildren(h('main.start', {}, h('div.sign', {}, icon('camera')), h('h1', {}, 'ใช้มือถือเครื่องนี้เป็นกล้องของ KaraokeX'),
+    problem ? h('p.bad', { role: 'alert' }, problem) : h('p.soft', {}, 'ภาพส่งตรงไปขึ้นจอคาราโอเกะในบ้านนี้เท่านั้น ไม่อัดเก็บ และไม่ส่งเสียงจากมือถือ'),
+    h('label', {}, 'ชื่อกล้อง (ไม่ใส่ก็ได้)', field), go))
+}
+
+function live() {
+  const track = stream.getVideoTracks()[0], can = track.getCapabilities?.() ?? {}
+  const video = h('video', { autoplay: true, muted: true, playsInline: true })
+  video.setAttribute('playsinline', '')
+  video.srcObject = stream
+  video.onresize = size
+  const pill = h('div.pill', { role: 'status' }, h('i', {}), h('span', {}))
+  const torch = h('button', { type: 'button', hidden: !can.torch, 'aria-pressed': 'false', onclick: async () => { const on = torch.getAttribute('aria-pressed') !== 'true'; try { await track.applyConstraints({ advanced: [{ torch: on }] }); torch.setAttribute('aria-pressed', String(on)) } catch { torch.hidden = true } } }, h('span', {}, icon('light')), 'ไฟ')
+  const flip = h('button', { type: 'button', onclick: async () => { flip.disabled = true; facing = facing === 'user' ? 'environment' : 'user'; kept.set('kx-cam-side', facing); await again() } }, h('span', {}, icon('flip')), 'สลับกล้อง')
+  const stop = h('button.stop', { type: 'button', onclick: () => { say({ t: 'bye' }); setTimeout(() => end(''), 250) } }, h('span', {}, icon('stop')), 'เลิกส่ง')
+  const tip = h('div.tip', {}, 'วางมือถือแนวนอน ภาพจะเต็มจอพอดี')
+  view = h('div.live', {}, video, pill, tip, h('div.keys', {}, torch, stop, flip))
+  view.pill = pill
+  view.classList.toggle('front', facing === 'user')
+  app.replaceChildren(view)
+  video.play().catch(() => {})
+  stayAwake()
+  paint()
+  size()
+}
+
+function paint() {
+  if (!view) return
+  const joined = [...peers.values()].some(p => p.connectionState === 'connected')
+  const [cls, text] = lost > 1 ? ['off', 'หลุดจากเครื่องคาราโอเกะ กำลังต่อใหม่…'] : air && joined ? ['air', 'กำลังขึ้นจอ'] : air ? ['ok', 'ต่อแล้ว ภาพจะขึ้นเมื่อจอเปิดรับกล้อง'] : after ? ['ok', 'ต่อแล้ว รอเจ้าของเครื่องกดขึ้นจอ'] : ['', 'กำลังต่อกับเครื่องคาราโอเกะ…']
+  view.pill.className = 'pill ' + cls
+  view.pill.lastChild.textContent = text
+  view.classList.toggle('air', cls === 'air')
+}
+
+function end(text) {
+  over = text || 'done'
+  for (const p of [...peers.keys()]) drop(p)
+  stream?.getTracks().forEach(t => t.stop())
+  stream = null
+  lock?.release?.().catch(() => {})
+  air = false
+  after = 0
+  waiting?.abort()
+  start(text)
+}
+start('')

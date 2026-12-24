@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace KaraokeX.App;
 
@@ -27,7 +28,8 @@ internal sealed class MainForm : Form, IShell
 {
     private readonly Show _show;
     private readonly WebScreen _screen;
-    private StageForm? _stage;
+    private readonly Dictionary<string, StageForm> _stages = [];
+    private nint _handle;
     private FormWindowState _before = FormWindowState.Maximized;
     private volatile bool _full, _quitting;
 
@@ -47,12 +49,13 @@ internal sealed class MainForm : Form, IShell
         show.Shell = this;
     }
 
-    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); Native.DarkTitle(this); }
+    protected override void OnHandleCreated(EventArgs e) { base.OnHandleCreated(e); _handle = Handle; Native.DarkTitle(this); }
 
     protected override async void OnShown(EventArgs e)
     {
         base.OnShown(e);
-        try { await _screen.Open(); }
+        SystemEvents.DisplaySettingsChanged += MonitorsChanged;
+        try { await _screen.Open(); _show.MonitorsChanged(); }
         catch (Exception x)
         {
             Log.Error("main window", x);
@@ -72,8 +75,19 @@ internal sealed class MainForm : Form, IShell
         }
         base.OnFormClosing(e);
         if (e.Cancel) return;
-        _stage?.Close();
+        SystemEvents.DisplaySettingsChanged -= MonitorsChanged;
+        foreach (var s in _stages.Values.ToList()) s.Close();
         _screen.Dispose();
+    }
+
+    /// <summary>A television was plugged in, switched off or turned: move the windows, and tell the show.</summary>
+    private void MonitorsChanged(object? sender, EventArgs e)
+    {
+        if (IsDisposed) return;
+        var all = Monitors.All();
+        foreach (var (id, s) in _stages.ToList())
+            if (all.Find(m => m.Id == id) is { } m) s.Fill(m.Bounds); else s.Close();
+        _show.MonitorsChanged();
     }
 
     // ---------------------------------------------------------------- what the show asks for
@@ -137,24 +151,41 @@ internal sealed class MainForm : Form, IShell
         });
     }
 
-    public List<object> Screens() => [.. Screen.AllScreens.Select((s, i) => (object)new { index = i, width = s.Bounds.Width, height = s.Bounds.Height, primary = s.Primary, open = _stage is { IsDisposed: false } && _stage.Index == i })];
+    public List<MonitorInfo> Screens() => Monitors.All();
 
-    public bool OpenStage(int screen)
+    /// <summary>The monitor this window stands on; nothing may cover it.</summary>
+    public string OwnScreen()
     {
-        var all = Screen.AllScreens;
-        if (screen < 0 || screen >= all.Length || all.Length < 2) return false;
-        BeginInvoke(async () =>
-        {
-            _stage?.Close();
-            _stage = new StageForm(_show, all[screen], screen);
-            _stage.Show();
-            try { await _stage.Open(); } catch (Exception e) { Log.Error("second screen", e); _stage.Close(); }
-            Activate();
-        });
-        return true;
+        if (_handle == 0) return "";
+        var here = Screen.FromHandle(_handle).Bounds;
+        return Monitors.All().Find(m => m.Bounds == here)?.Id ?? "";
     }
 
-    public void CloseStage() => BeginInvoke(() => { _stage?.Close(); _stage = null; });
+    public void OpenStage(string id)
+    {
+        if (!IsHandleCreated || IsDisposed) return;
+        BeginInvoke(async () =>
+        {
+            if (_stages.ContainsKey(id) || Monitors.All().Find(m => m.Id == id) is not { } monitor) return;
+            var stage = _stages[id] = new StageForm(_show, monitor);
+            stage.FormClosed += (_, _) => { if (_stages.GetValueOrDefault(id) == stage) _stages.Remove(id); };
+            var active = ActiveForm == this;
+            stage.Show();
+            try { await stage.Open(); } catch (Exception e) { Log.Error("stage screen", e); stage.Close(); }
+            if (active) Activate();
+        });
+    }
+
+    public void CloseStage(string id)
+    {
+        if (IsHandleCreated && !IsDisposed) BeginInvoke(() => { if (_stages.TryGetValue(id, out var s)) s.Close(); });
+    }
+
+    /// <summary>Writes its number and name on every monitor for a moment.</summary>
+    public void NameScreens()
+    {
+        if (IsHandleCreated && !IsDisposed) BeginInvoke(() => { var n = 0; foreach (var m in Monitors.All()) new NameForm(++n, m).Show(); });
+    }
 
     public void KeepAwake(bool on)
     {
@@ -163,6 +194,9 @@ internal sealed class MainForm : Form, IShell
     }
 
     public void OpenFolder(string path) => BeginInvoke(() => { if (Directory.Exists(path)) Process.Start(new ProcessStartInfo(path) { UseShellExecute = true })?.Dispose(); });
+
+    /// <summary>The page of Windows where programs are allowed to use the camera.</summary>
+    public void OpenCameraPrivacy() => Browse("ms-settings:privacy-webcam");
 
     public void OpenPage(string url)
     {
@@ -183,25 +217,56 @@ internal sealed class MainForm : Form, IShell
     public void Quit() { _quitting = true; BeginInvoke(Close); }
 }
 
-/// <summary>The audience's screen: words, score and band, without any controls.</summary>
+/// <summary>A screen for the audience, without any controls. What it shows is decided in the show.</summary>
 internal sealed class StageForm : Form
 {
     private readonly WebScreen _screen;
-    public int Index { get; }
+    private Rectangle _place;
 
-    public StageForm(Show show, Screen on, int index)
+    public StageForm(Show show, MonitorInfo on)
     {
-        Index = index;
-        Text = "KaraokeX จอที่สอง";
+        _place = on.Bounds;
+        Text = "KaraokeX " + on.Name;
         FormBorderStyle = FormBorderStyle.None;
         StartPosition = FormStartPosition.Manual;
         Bounds = on.Bounds;
         BackColor = Color.FromArgb(10, 8, 24);
         ShowInTaskbar = false;
-        _screen = new WebScreen(this, show, "stage");
+        _screen = new WebScreen(this, show, "stage", on.Id);
     }
 
     protected override bool ShowWithoutActivation => true;
     public Task Open() => _screen.Open();
+    public void Fill(Rectangle place) => Bounds = _place = place;
+    protected override void OnShown(EventArgs e) { base.OnShown(e); Bounds = _place; }
+    /// <summary>Windows wants to resize a window that comes to a monitor with another scale. This one always fills it.</summary>
+    protected override void OnDpiChanged(DpiChangedEventArgs e) { base.OnDpiChanged(e); Bounds = _place; }
     protected override void OnFormClosed(FormClosedEventArgs e) { _screen.Dispose(); base.OnFormClosed(e); }
+}
+
+/// <summary>A big number in the corner of a monitor, so that the user knows which one is meant.</summary>
+internal sealed class NameForm : Form
+{
+    private readonly System.Windows.Forms.Timer _end = new() { Interval = 2600 };
+
+    public NameForm(int number, MonitorInfo on)
+    {
+        FormBorderStyle = FormBorderStyle.None;
+        StartPosition = FormStartPosition.Manual;
+        var h = on.Bounds.Height / 4;
+        Bounds = new Rectangle(on.Bounds.Left + h / 6, on.Bounds.Top + h / 6, h * 2, h);
+        BackColor = Color.FromArgb(26, 22, 69);
+        ForeColor = Color.White;
+        Opacity = 0.92;
+        ShowInTaskbar = false;
+        TopMost = true;
+        Controls.Add(new Label { Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter, Text = on.Name, Font = new Font("Leelawadee UI", h * 0.11f, FontStyle.Regular, GraphicsUnit.Pixel), AutoEllipsis = true });
+        Controls.Add(new Label { Dock = DockStyle.Left, Width = h, TextAlign = ContentAlignment.MiddleCenter, Text = number.ToString(), Font = new Font("Leelawadee UI", h * 0.7f, FontStyle.Bold, GraphicsUnit.Pixel) });
+        _end.Tick += (_, _) => Close();
+        _end.Start();
+    }
+
+    protected override bool ShowWithoutActivation => true;
+    protected override CreateParams CreateParams { get { var p = base.CreateParams; p.ExStyle |= 0x08000000 | 0x20; return p; } } // never active, clicks go through
+    protected override void OnFormClosed(FormClosedEventArgs e) { _end.Dispose(); base.OnFormClosed(e); Dispose(); }
 }

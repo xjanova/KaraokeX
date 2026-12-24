@@ -472,8 +472,14 @@ internal sealed partial class Show
         }
         if (_phase is "singing" or "loading") { _gifts[id] = _gifts.GetValueOrDefault(id) + count; _giftPoints += price; }
         PlayClip(g.Sound, 0.9f);
-        Send(new { type = "gift", gift = id, name = g.Name, count, from = from.Length > 0 ? from : "ผู้ชม", avatar, points = _giftPoints, coins = _set.Coins });
+        if (from.Length == 0) from = "ผู้ชม";
+        _memory.Gave(from, avatar, price);
+        TouchMemory();
+        Send(new { type = "gift", gift = id, name = g.Name, count, from, avatar, points = _giftPoints, coins = _set.Coins, givers = Givers() });
     }
+
+    /// <summary>Who gave most this evening.</summary>
+    private object Givers() => _memory.GiversTonight().Take(6).Select(g => new { name = g.Name, avatar = g.Avatar, points = g.Points }).ToList();
 
     // ---------------------------------------------------------------- messages
 

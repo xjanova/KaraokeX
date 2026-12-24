@@ -52,6 +52,8 @@
 [data-theme=fair] .lane{background:none;border:0;border-image:none;filter:none;left:9cqw;right:20cqw}
 [data-theme=fair] .strip{left:9cqw;right:20cqw;background:#0b1730c9;border:.12rem solid #f0bd48aa;border-image:none;border-radius:1rem;filter:none}
 [data-theme=fair] .feed{top:18.2rem}
+[data-theme=fair] .michint{top:13.4cqh;border:.12rem solid #cfa052;border-image:none;border-radius:2rem;background:#fdf3dd;filter:none}
+@container stage (max-aspect-ratio:.8){[data-theme=fair] .michint{top:23.5cqh}}
 [data-theme=fair] .feedcard .many{color:var(--main-flat)}
 
 /* ================= ธีมทะเล: white cards by the sea */
@@ -84,13 +86,13 @@
 [data-theme=band] .panel{background:linear-gradient(180deg,#1d1722d9,#110d15e6);border:.08rem solid #d9b36a80;border-radius:1.1rem;box-shadow:0 .5rem 1.8rem #0008}
 [data-theme=band] .card{background:#ffffff0c;border:.08rem solid #a98f5f66;border-radius:.9rem}
 [data-theme=band] .card.pick,[data-theme=band] .card:hover.can{background:#ffb93826;border-color:#ffd76a}
-[data-withband] .stage:not(.nolane){--lane-h:14cqh}
-[data-theme=fair][data-withband] .stage{--lane-top:18.5cqh}
-[data-theme=fair][data-withband] .stage:not(.nolane){--lane-h:12.5cqh}
-[data-withband] .stage.with-chords.with-tab{--strip-h:16cqh}
+[data-low] .stage:not(.nolane){--lane-h:14cqh}
+[data-theme=fair][data-low] .stage{--lane-top:18.5cqh}
+[data-theme=fair][data-low] .stage:not(.nolane){--lane-h:12.5cqh}
+[data-low] .stage.with-chords.with-tab{--strip-h:16cqh}
 [data-theme=band] .lane{background:#110d15a6}
-[data-withband] .stage.stage .words{top:auto;height:33cqh;bottom:13.5cqh;gap:.4cqh}
-@container stage (max-aspect-ratio:.8){[data-withband] .stage.stage .words{height:24cqh;bottom:17cqh}}
+[data-low] .stage.stage .words{top:auto;height:33cqh;bottom:max(13.5cqh,var(--over,0px));gap:.4cqh}
+@container stage (max-aspect-ratio:.8){[data-low] .stage.stage .words{height:24cqh;bottom:17cqh}}
 
 /* ---------- colours of the melody lane */
 :root,[data-theme=neon]{--lane-hit:#2be8ff;--lane-past:#1d6f93;--lane-next:#ff3ddb;--lane-edge:#ffffff30;--lane-voice:#fff;--lane-grid:#ffffff1f;--lane-now:#6fdcff}

@@ -15,11 +15,12 @@ internal sealed class WebScreen : IClient, IDisposable
 
     private readonly Control _parent;
     private readonly Show _show;
-    private readonly string _role;
+    private readonly string _role, _name;
     private WebView2? _view;
     private bool _disposed;
 
-    public WebScreen(Control parent, Show show, string role) { _parent = parent; _show = show; _role = role; }
+    /// <summary>role: main or stage; name: which screen it is, see <see cref="ScreenSetup"/>.</summary>
+    public WebScreen(Control parent, Show show, string role, string name = "main") { _parent = parent; _show = show; _role = role; _name = name; }
 
     public static string? RuntimeVersion()
     {
@@ -34,7 +35,8 @@ internal sealed class WebScreen : IClient, IDisposable
         _parent.Controls.Add(view);
         _environment ??= CoreWebView2Environment.CreateAsync(null, Path.Combine(_show.Options.Data, "browser"), new CoreWebView2EnvironmentOptions
         {
-            AdditionalBrowserArguments = "--disable-features=msSmartScreenProtection --autoplay-policy=no-user-gesture-required " + (Environment.GetEnvironmentVariable("KARAOKEX_BROWSER_ARGS") ?? ""),
+            // the second feature would hide this PC's address from a phone that wants to send its picture here
+            AdditionalBrowserArguments = "--disable-features=msSmartScreenProtection,WebRtcHideLocalIpsWithMdns --autoplay-policy=no-user-gesture-required " + (Environment.GetEnvironmentVariable("KARAOKEX_BROWSER_ARGS") ?? ""),
         });
         await view.EnsureCoreWebView2Async(await _environment);
         if (_disposed) return;
@@ -44,7 +46,8 @@ internal sealed class WebScreen : IClient, IDisposable
         s.IsGeneralAutofillEnabled = s.IsPasswordAutosaveEnabled = false;
         s.AreBrowserAcceleratorKeysEnabled = s.AreDevToolsEnabled = _show.Options.DevPort > 0;
         core.SetVirtualHostNameToFolderMapping("kx.app", _show.Options.Web, CoreWebView2HostResourceAccessKind.DenyCors);
-        core.SetVirtualHostNameToFolderMapping("user.kx.app", _show.UserFolder, CoreWebView2HostResourceAccessKind.DenyCors);
+        // only pictures lie there; the pages read them too, for the background behind a singer
+        core.SetVirtualHostNameToFolderMapping("user.kx.app", _show.UserFolder, CoreWebView2HostResourceAccessKind.Allow);
         core.NavigationStarting += (_, e) => { if (!e.Uri.StartsWith(Host, StringComparison.Ordinal)) e.Cancel = true; };
         core.FrameNavigationStarting += (_, e) =>
         {
@@ -52,7 +55,13 @@ internal sealed class WebScreen : IClient, IDisposable
             if (!Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) || !(u.Scheme == Uri.UriSchemeHttps && Guests.Contains(u.Host) || _show.Options.DevPort > 0 && u.IsLoopback)) e.Cancel = true;
         };
         core.NewWindowRequested += (_, e) => e.Handled = true;
-        core.PermissionRequested += (_, e) => { e.State = e.PermissionKind == CoreWebView2PermissionKind.Autoplay ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny; e.Handled = true; };
+        core.PermissionRequested += (_, e) =>
+        {
+            // our own pages may use the cameras; the microphone is the program's business and nobody else's
+            var ok = e.PermissionKind == CoreWebView2PermissionKind.Autoplay || e.PermissionKind == CoreWebView2PermissionKind.Camera && e.Uri.StartsWith(Host, StringComparison.Ordinal);
+            e.State = ok ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+            e.Handled = true;
+        };
         core.DownloadStarting += (_, e) => e.Cancel = true;
         core.WebMessageReceived += (_, e) =>
         {
@@ -63,7 +72,7 @@ internal sealed class WebScreen : IClient, IDisposable
         };
         core.ProcessFailed += (_, e) => Failed(e.ProcessFailedKind);
         _show.Connect(this);
-        core.Navigate($"{Host}index.html?role={_role}");
+        core.Navigate($"{Host}index.html?role={_role}&screen={Uri.EscapeDataString(_name)}");
         view.Focus();
     }
 
