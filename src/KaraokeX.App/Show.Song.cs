@@ -383,7 +383,7 @@ internal sealed partial class Show
     }
 
     private List<object> Ranking(List<Performance> tonight, Performance? me) =>
-        [.. tonight.Take(5).Select((p, i) => (object)new { rank = i + 1, singer = p.Singer, person = p.Person, avatar = p.Avatar, title = p.Title, total = p.Total, gifts = p.Gifts, me = ReferenceEquals(p, me) })];
+        [.. tonight.Take(5).Select((p, i) => { var who = _people.ById(p.Person); return (object)new { rank = i + 1, singer = who?.Name ?? p.Singer, person = p.Person, avatar = who?.Avatar ?? p.Avatar, title = p.Title, total = p.Total, gifts = p.Gifts, me = ReferenceEquals(p, me) }; })];
 
     private void Announce(int stars)
     {

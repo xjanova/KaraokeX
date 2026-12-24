@@ -109,7 +109,7 @@ body:has(.sheet:not([hidden]):not(.below)) .bar{right:calc(var(--in-right,0px) +
 body:has(.sheet:not([hidden]):not(.below)) .bar .upnext,body:has(.sheet:not([hidden]):not(.below)) .bar .sep{display:none}
 body:has(.sheet:not([hidden]):not(.below)){--over:calc(var(--bar-h,0px) + 1rem)}
 body:has(.sheet:not([hidden]):not(.below)) .bar .tool{padding:.3rem .5rem}
-body:has(.sheet:not([hidden]):not(.below)) .bar .vol input{width:5.5rem}
+body:has(.sheet:not([hidden]):not(.below)) .bar .vol input{width:3.4rem}
 body:has(.sheet.below:not([hidden])) .bar{display:none}
 .tabs{display:flex;gap:.3rem;flex-wrap:wrap;border-bottom:.1rem solid var(--line);padding-bottom:.5rem}
 .tabs button{display:flex;align-items:center;gap:.4rem;padding:.5rem .8rem;border-radius:.7rem;color:var(--soft);font-weight:500;white-space:nowrap}

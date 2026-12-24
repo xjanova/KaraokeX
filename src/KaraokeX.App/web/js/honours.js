@@ -2,6 +2,7 @@
 import { S, h, fill, icon, button, choose, face, avatar, count, on, ask, tell, toast, dialog, confirm, main } from './core.js'
 import * as sheet from './sheet.js'
 import * as coins from './coins.js'
+import * as gold from './gold.js'
 import { qr } from './gifts.js'
 import { edit } from './songs.js'
 import { cup } from './cheer.js'
@@ -9,20 +10,21 @@ import { cup } from './cheer.js'
 let tab = 'people', who = '', word = '', turn = 0, drawn = ''
 const body = h('div.pane')
 const wishes = h('span.badge.inline', { hidden: true })
-const tabs = h('div.tabs', { role: 'tablist' }, [['people', 'แรงก์ของทุกคน', 'trophy'], ['coins', 'เหรียญเงิน', 'coin']].map(([v, text, ic]) => h('button', { type: 'button', role: 'tab', 'data-v': v, onclick: () => go(v) }, icon(ic), text, v === 'coins' && wishes)))
+const tabs = h('div.tabs', { role: 'tablist' }, [['people', 'แรงก์ของทุกคน', 'trophy'], ['coins', 'เหรียญเงิน', 'coin'], ['gold', 'เหรียญทอง', 'star']].map(([v, text, ic]) => h('button', { type: 'button', role: 'tab', 'data-v': v, onclick: () => go(v) }, icon(ic), text, v === 'coins' && wishes)))
 
 /** Opens the page about a person, or the list of everybody. */
 export function show(id = '') { tab = 'people'; who = id; sheet.name() === 'honours' ? draw(true) : sheet.open('honours') }
 export function go(v) { tab = v; who = ''; draw(true) }
 
 async function draw(top) {
-  for (const t of tabs.children) { t.classList.toggle('on', t.dataset.v === tab); t.setAttribute('aria-selected', String(t.dataset.v === tab)) }
+  if (tab === 'gold' && !S.gold.offered) tab = 'people'
+  for (const t of tabs.children) { t.classList.toggle('on', t.dataset.v === tab); t.setAttribute('aria-selected', String(t.dataset.v === tab)); t.hidden = t.dataset.v === 'gold' && !S.gold.offered }
   const mine = ++turn, at = top ? 0 : body.scrollTop
-  if (tab === 'coins') { drawn = ''; fill(body, coins.page()); body.scrollTop = at; return }
+  if (tab !== 'people') { drawn = ''; fill(body, tab === 'gold' ? gold.page() : coins.page()); body.scrollTop = at; return }
   let about
   try { about = await ask(who ? 'person' : 'people', who ? { person: who } : {}) } catch (e) { if (mine !== turn) return; if (who) { toast(e.message, 'error'); show() } else fill(body, h('p', e.message)); return }
   if (mine !== turn) return
-  const now = JSON.stringify([who, about, S.phone.on])
+  const now = JSON.stringify([who, about, S.phone.on, S.gold.url])
   if (now === drawn) return
   drawn = now
   fill(body, who ? person(about) : everybody(about))
@@ -57,7 +59,7 @@ function person(p) {
     h('section.person.card', face(c.id, c.name, c.avatar, 'huge'), h('div.grow',
       h('h2.clip', c.name), h('div.row.line', h('b.grow.clip', `แรงก์ ${rk.rank} ${rk.title}`), h('span.muted.num', `${count(rk.points)} แต้ม`)), bar(rk.points, rk.from, rk.next), h('small.muted.num', rk.next ? `อีก ${count(rk.next - rk.points)} แต้มของขวัญ ถึง “${rk.coming}”` : 'แรงก์สูงสุดแล้ว'),
       h('div.row.line', h('b.grow', `เลเวล ${lv.level}`), h('span.muted.num', `${count(lv.xp)} EXP`)), bar(lv.xp, lv.from, lv.next), h('small.muted.num', `อีก ${count(lv.next - lv.xp)} EXP ถึงเลเวล ${lv.level + 1}`))),
-    h('div.card.purse', coins.silver(c.silver, 'large'), h('div.grow', h('b', 'เหรียญเงิน'), h('small.muted', c.phone ? 'ใช้ส่งของขวัญจากมือถือของตัวเองได้' : 'ผูกมือถือแล้วใช้ส่งของขวัญเองได้')), button('เติมเหรียญ', 'plus', () => coins.topUp(c.id), 'small')),
+    h('div.card.purse', coins.silver(c.silver, 'large'), h('div.grow', h('b', 'เหรียญเงิน'), h('small.muted', c.phone ? 'ใช้ส่งของขวัญจากมือถือของตัวเองได้' : 'ผูกมือถือแล้วใช้ส่งของขวัญเองได้')), button('เติมเหรียญ', 'plus', () => coins.topUp(c.id), 'small')), gold.line(c),
     p.same.length > 0 && h('div.card.same', icon('user'), h('div.grow', h('b', `มีชื่อ “${c.name}” อีก ${p.same.length} รายการ`), h('small.muted', 'ถ้าเป็นคนเดียวกัน รวมกันได้ เลเวล แรงก์ และเหรียญจะบวกเข้าด้วยกัน')), button('รวมชื่อ', null, () => merge(c, p.same.map(x => [x.id, label(x)])), 'small')),
     h('div.numbers', facts.map(([text, n, unit]) => h('div', h('small.muted', text), h('b.num', count(n)), h('small.muted', unit)))),
     p.missions.map(g => { const won = g.list.filter(t => t.won).length; return [h('h3.row', h('span.grow', g.name), h('span.muted.num', `${won}/${g.list.length}`)), h('div.missions', g.list.map(mission))] }),
@@ -101,10 +103,12 @@ async function remove(c) {
 // ---------------------------------------------------------------- staying up to date
 
 const badge = () => { wishes.hidden = !S.coins.wishes.length; wishes.textContent = S.coins.wishes.length }
-on('people', later)
+const paid = () => { if (sheet.name() === 'honours' && tab === 'gold') gold.draw() }
+on('people', () => { later(); paid() })
 on('phone', later)
-on('person', m => { if (!who || m.person.id === who) later() })
+on('person', m => { if (!who || m.person.id === who) later(); paid() })
+on('gold', () => { if (sheet.name() !== 'honours') return; if (tab === 'gold' && S.gold.offered) gold.draw(); else draw() })
 on('coins', () => { badge(); if (sheet.name() === 'honours' && tab === 'coins') coins.draw() })
 on('state', () => { if (sheet.name() === 'honours' && tab === 'coins') coins.draw() })
 if (main) document.addEventListener('click', e => { const f = e.target.closest?.('.face.framed'); if (f?.person && !f.closest('button,.shade')) show(f.person) })
-sheet.define('honours', 'แรงก์และโทรฟี่', 'right', () => ({ body: [tabs, body], shown: () => { badge(); if (!who && S.coins.wishes.length) tab = 'coins'; draw(true) } }), { width: '46rem', wide: true })
+sheet.define('honours', 'แรงก์และโทรฟี่', 'right', () => ({ body: [tabs, body], shown: () => { badge(); if (!who && S.coins.wishes.length) tab = 'coins'; draw(true); ask('gold').catch(() => { }) } }), { width: '46rem', wide: true })

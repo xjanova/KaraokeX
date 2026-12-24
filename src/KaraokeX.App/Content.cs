@@ -78,13 +78,13 @@ internal sealed partial class Site
     /// <summary>The signed permit; an empty text with the reason when the site gives none.</summary>
     public async Task<(string Token, string Code)> Permit(string key)
     {
-        var (status, answer) = await PostTo(Content("entitlement"), new() { ["license_key"] = key, ["machine_id"] = Machine.Id, ["app_version"] = About.Version });
+        var (status, answer) = await PostTo(Content("entitlement"), new { license_key = key, machine_id = Machine.Id, app_version = About.Version });
         return answer is not { } a ? ("", "HTTP " + status) : (Text(a, "token"), Text(a, "error_code"));
     }
 
     public async Task<(OpenSong? Song, string Code)> Open(int id, string key)
     {
-        var (status, answer) = await PostTo(Content($"songs/{id}/open"), new() { ["license_key"] = key, ["machine_id"] = Machine.Id });
+        var (status, answer) = await PostTo(Content($"songs/{id}/open"), new { license_key = key, machine_id = Machine.Id });
         if (answer is not { } a) return (null, "HTTP " + status);
         if (status == 404) return (null, "GONE");
         var kind = Text(a, "kind");
@@ -96,7 +96,7 @@ internal sealed partial class Site
     /// <summary>Starts joining this PC to an XMAN account: a code to compare, and the page where it is confirmed.</summary>
     public async Task<(string Code, string Secret, string Url, int Seconds, int Interval)?> Join()
     {
-        var (_, answer) = await PostTo(Content("connect"), new() { ["machine_id"] = Machine.Id, ["machine_fingerprint"] = Machine.Fingerprint, ["app_version"] = About.Version });
+        var (_, answer) = await PostTo(Content("connect"), new { machine_id = Machine.Id, machine_fingerprint = Machine.Fingerprint, app_version = About.Version });
         if (answer is not { } a || Text(a, "code") is not { Length: > 0 and < 20 } code || Text(a, "secret") is not { Length: > 0 } secret || !IsOurs(Text(a, "url"))) return null;
         int Number(string name, int standard, int low, int high) => a.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? Math.Clamp(n, low, high) : standard;
         return (code, secret, Text(a, "url"), Number("expires_in", 600, 60, 3600), Number("interval", 3, 2, 30));
@@ -105,7 +105,7 @@ internal sealed partial class Site
     /// <summary>pending, done (with the key) or expired; empty when the site did not answer.</summary>
     public async Task<(string Status, string Key)> Joined(string secret)
     {
-        var (_, answer) = await PostTo(Content("connect/poll"), new() { ["secret"] = secret, ["machine_id"] = Machine.Id });
+        var (_, answer) = await PostTo(Content("connect/poll"), new { secret, machine_id = Machine.Id });
         return answer is { } a ? (Text(a, "status"), Text(a, "license_key")) : ("", "");
     }
 }

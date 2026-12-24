@@ -68,12 +68,14 @@ const app = $('app')
 const me = h('button.me', { type: 'button', onclick: () => name ? go('me') : askName() }), purse = h('button.coins', { type: 'button', 'aria-label': 'เหรียญของฉัน', onclick: () => go('me') })
 const nowBox = h('section.panel.now'), warn = h('div.warn', { hidden: true, role: 'alert' }, 'ติดต่อเครื่องคาราโอเกะไม่ได้ กำลังลองใหม่ให้เอง ตรวจว่ามือถือต่อ Wi‑Fi เดียวกันอยู่')
 const receiver = h('button.row.whom', { type: 'button', onclick: () => whom() })
+const goldCoin = () => h('img.gold', { src: '/img/coins/gold.webp', alt: '' })
+const paid = h('a.row', { target: '_blank', rel: 'noopener', hidden: true }, goldCoin(), h('div', {}, h('div.t', {}, 'ส่งเหรียญทอง'), h('div.soft', {}, 'ที่เว็บ XMAN Studio')), h('span.change', {}, 'เปิดเว็บ'))
 const giftBox = h('div.gifts'), queueBox = h('div.list'), hits = h('div.list'), hint = h('p.soft'), closed = h('p', { hidden: true }, 'ตอนนี้เจ้าของเครื่องปิดการจองเพลงจากมือถือไว้')
 const about = h('section.panel.about'), cups = h('section.panel', { hidden: true })
 const query = h('input', { type: 'search', placeholder: 'ชื่อเพลง นักร้อง หรือเนื้อร้อง', 'aria-label': 'ค้นหาเพลง', maxlength: 80, autocomplete: 'off', enterkeyhint: 'search', oninput: () => typed(), onkeydown: e => { if (e.key === 'Enter') { query.blur(); search() } } })
 const finder = h('div', {}, query, hint, hits)
 const pages = {
-  gifts: h('section.panel', { role: 'tabpanel', 'aria-label': 'ของขวัญ' }, receiver, giftBox),
+  gifts: h('section.panel', { role: 'tabpanel', 'aria-label': 'ของขวัญ' }, receiver, paid, giftBox),
   songs: h('section.panel', { role: 'tabpanel', 'aria-label': 'จองเพลง' }, closed, finder),
   queue: h('section.panel', { role: 'tabpanel', 'aria-label': 'คิวเพลง' }, h('h2', { id: 'queue-title' }), queueBox),
   me: h('div.stack', { role: 'tabpanel', 'aria-label': 'ฉัน' }, about, cups),
@@ -161,6 +163,7 @@ function draw() {
   }
   drawMe()
   drawReceiver()
+  drawPaid()
   drawGifts()
   drawAbout()
   loadCups()
@@ -180,6 +183,12 @@ function drawReceiver() {
   if (to && !p) { toast(to === state.me?.id ? 'นี่คือ QR ของคุณเอง ให้เพื่อนเป็นคนสแกนนะ' : 'ไม่พบคนที่เลือกไว้แล้ว เลือกคนรับใหม่ได้เลย', 'bad'); aim('') }
   if (fresh('to', p, state.show.now, state.me?.id)) receiver.replaceChildren(h('span.soft', {}, 'ให้'), ...(p ? line(p, p.name, p.stage && 'กำลังร้องอยู่') : onStage()), h('span.change', {}, 'เปลี่ยน'))
 }
+/** Gold is real money. It is bought and given on the site, logged in there, and never from this page. */
+function drawPaid() {
+  const g = state.gold, id = to || state.show.now?.person
+  paid.hidden = !g
+  if (g) paid.href = g.url + (id ? '?to=' + encodeURIComponent(id) : '')
+}
 /** The choice stays in the address, so that loading the page again cannot give the gift to somebody else. */
 function aim(id) {
   to = id
@@ -187,7 +196,7 @@ function aim(id) {
 }
 function whom() {
   if (!state) return
-  const pick = (id, kids) => h('button.row', { type: 'button', 'aria-pressed': String(id === to), onclick: () => { close(); aim(id); drawReceiver(); refresh() } }, kids)
+  const pick = (id, kids) => h('button.row', { type: 'button', 'aria-pressed': String(id === to), onclick: () => { close(); aim(id); drawReceiver(); drawPaid(); refresh() } }, kids)
   const others = state.to.filter(p => !p.stage || p.id === to)
   const close = dialog('ส่งของขวัญให้ใคร', h('div.list', {}, pick('', onStage()), others.map(p => pick(p.id, line(p, p.name)))), !others.length && h('p.soft', {}, 'คนอื่นจะมีให้เลือกเมื่อสแกน QR ที่จอแล้วใส่ชื่อ'))
 }
@@ -197,14 +206,15 @@ function whom() {
 const gauge = (have, from, next) => h('div.gauge', {}, h('i', { style: `width:${next <= from ? 100 : have > from ? Math.max(4, Math.min(100, (have - from) / (next - from) * 100)) : 0}%` }))
 function drawAbout() {
   const m = state.me
-  if (!fresh('about', m, coins, state.asked, state.ask, name, look)) return
+  if (!fresh('about', m, coins, state.asked, state.ask, name, look, state.gold)) return
   if (!m) { about.replaceChildren(h('p', {}, 'ใส่ชื่อก่อน แล้วคุณจะมีเลเวล แรงก์ โทรฟี่ และกระเป๋าเหรียญเป็นของตัวเอง'), h('button.main', { type: 'button', onclick: () => askName() }, 'ใส่ชื่อ')); return }
   const l = m.level, r = m.rank
   about.replaceChildren(
     h('div.portrait', {}, crest(myself(), '.huge'), h('h1.clip', {}, name), h('button.small', { type: 'button', onclick: () => askName() }, 'แก้ชื่อและรูป')),
     h('div', {}, h('div.split', {}, h('b', {}, `แรงก์ ${r.rank} ${r.title}`), h('span.soft', {}, `${count(r.points)} แต้ม`)), gauge(r.points, r.from, r.next), h('p.soft', {}, r.next ? `ได้ของขวัญอีก ${count(r.next - r.points)} แต้ม ถึง “${r.coming}”` : 'แรงก์สูงสุดแล้ว')),
     h('div', {}, h('div.split', {}, h('b', {}, `เลเวล ${l.level}`), h('span.soft', {}, `${count(l.xp)} EXP`)), gauge(l.xp, l.from, l.next), h('p.soft', {}, `ร้องเพลงอีก ${count(l.next - l.xp)} EXP ถึงเลเวล ${l.level + 1}`)),
-    h('div.split.purse', {}, h('span', {}, silver(), h('b', {}, count(coins)), h('span.soft', {}, 'เหรียญเงิน')), state.ask && h('button.small', { type: 'button', disabled: state.asked, onclick: wish }, state.asked ? 'ขอไว้แล้ว' : 'ขอเหรียญ')),
+    h('div.row.purse', {}, silver(), h('div', {}, h('b', {}, count(coins)), h('div.soft', {}, 'เหรียญเงิน')), state.ask && h('button.small', { type: 'button', disabled: state.asked, onclick: wish }, state.asked ? 'ขอไว้แล้ว' : 'ขอเหรียญ')),
+    ...(state.gold ? [h('div.row', {}, goldCoin(), h('div', {}, h('div.t', {}, 'เหรียญทองที่ได้รับ'), h('div.soft', {}, state.gold.account ? `เข้าบัญชี XMAN ${state.gold.account}` : 'ยังไม่ผูกบัญชี จึงยังรับไม่ได้ ขอ QR จากเจ้าของเครื่องได้')))] : []),
     h('button.main', { type: 'button', onclick: myCode }, 'QR รับของขวัญของฉัน'))
 }
 

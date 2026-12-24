@@ -230,6 +230,11 @@ internal sealed partial class Show
         ["coins.pin"] = (_, a) => ChangePin(a),
         ["coins.unlock"] = (_, a) => Unlock(a),
         ["coins.lock"] = (_, _) => LockCoins(),
+        ["gold"] = (_, _) => AskOffer(true),
+        ["gold.on"] = (_, a) => SwitchGold(a),
+        ["gold.link"] = (_, a) => LinkGold(a),
+        ["gold.unlink"] = (_, a) => UnlinkGold(a),
+        ["gold.page"] = (_, _) => { if (_offer.Enabled) Shell?.OpenPage(_offer.Page); return null; },
 
         // people
         ["people"] = (_, _) => PeopleList(),
@@ -347,7 +352,7 @@ internal sealed partial class Show
         presets = MicSettings.Presets.Select(p => new { id = p.Id, name = p.Name }),
         programs = SoundNames.Programs, drums = SoundNames.Drums, families = new { melodic = Families.MelodicNames, drum = Families.DrumNames }, devices = DeviceLists(), phone = Phone.Info(),
         screens = ScreenList(), cams = CameraInfo(), givers = Givers(),
-        people = Cards(), coins = CoinInfo(), ranks = Ranks.Tiers.Select((t, i) => new { rank = i + 1, name = t.Name, points = t.Points }),
+        people = Cards(), coins = CoinInfo(), gold = GoldInfo(), ranks = Ranks.Tiers.Select((t, i) => new { rank = i + 1, name = t.Name, points = t.Points }),
     };
 
     private object OptionInfo() => new

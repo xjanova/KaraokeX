@@ -67,6 +67,11 @@ input::placeholder{color:var(--soft);opacity:1}
 .row .n{flex:none;min-width:1.6rem;text-align:center;font-weight:600;color:var(--hot);font-variant-numeric:tabular-nums}
 .row.mine,.row[aria-pressed=true]{border-color:var(--pick-line);background:var(--pick)}
 button.row{width:100%;text-align:left}
+a.row{margin-top:.5rem;color:inherit;text-decoration:none}
+.gold,.purse .silver{flex:none;width:2.4rem;height:2.4rem}
+.purse{gap:.55rem}
+.purse b{font-weight:600;font-size:1.25rem}
+.purse .small{padding:.2rem .7rem}
 .change{flex:none;font-weight:500;color:var(--hot)}
 .stack,.about{display:grid;gap:.8rem}
 .portrait,.scan{display:grid;justify-items:center;gap:.5rem;text-align:center}
@@ -77,9 +82,6 @@ button.row{width:100%;text-align:left}
 .split>.soft{flex:none;font-variant-numeric:tabular-nums}
 .gauge{flex:1;height:.7rem;border-radius:1rem;background:var(--card);border:.08rem solid var(--line);overflow:hidden}
 .gauge i{display:block;height:100%;border-radius:1rem;background:var(--main)}
-.purse{padding:.5rem .7rem;border-radius:.9rem;background:var(--card);border:.08rem solid var(--line);font-size:1.15rem}
-.purse>span>*{margin-right:.45rem}
-.purse .small{font-size:1rem}
 .amounts{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
 .amounts .silver{margin-right:.4rem}
 .cup{flex:none;width:3rem;height:3rem;object-fit:contain}

@@ -17,7 +17,8 @@
 .feedcard .cup{width:2.8rem;height:2.8rem}
 /* below the score, also while a drawer leaves the stage only half the screen */
 .feed{top:max(var(--feed-top,16.6cqh),calc(1.9cqh + 6.6rem))}
-.feedcard.gold{box-shadow:0 0 1.4rem #ffc83d99,inset 0 0 0 .14rem #ffc83d}
+:is(.feedcard,.giftcard).gold{position:relative;box-shadow:0 0 1.4rem #ffc83d99,inset 0 0 0 .14rem #ffc83d}
+:is(.feedcard,.giftcard).gold::after{content:'';position:absolute;top:-.6rem;right:-.6rem;width:2rem;height:2rem;background:url(../img/coins/gold.webp) center/contain no-repeat}
 .giftcard.big .face{--d:3.2rem}
 .wall .rank .face{--d:2.1rem}
 .wallcols .best{display:grid;gap:1.4rem}
@@ -70,6 +71,10 @@ input::-webkit-inner-spin-button{display:none}
 .shade.scan .body{align-items:center;text-align:center;padding-bottom:.2rem}
 .scanbox{display:grid;justify-items:center;gap:.7rem}
 .scanbox .qr{width:17rem;height:17rem}
+.goldpage{display:flex;flex-direction:column;gap:.5rem}
+.goldcoin{width:2.6rem;height:2.6rem;flex:none}
+.goldscan{display:flex;align-items:center;gap:1.4rem;padding:1rem 1.2rem}
+.goldscan .qr{width:12rem;height:12rem;flex:none}
 
 /* ---------- after the song, and when somebody has climbed */
 .earned{display:flex;align-items:center;gap:1.2rem;width:100%;max-width:86rem;margin:0 auto;padding:.7rem 1.6rem;animation:rise .5s .2s both}

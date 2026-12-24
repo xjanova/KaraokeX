@@ -8,8 +8,8 @@ export const S = {
   ui: {}, license: {}, xman: {}, update: { version: '', percent: -1 },
   /** all screens, and the settings in which this one differs from the main window */
   screens: [], own: {}, cams: { list: [], pair: {} }, givers: [], face: false,
-  /** everybody with a level and a rank, by id; the ten ranks; the rules and wishes about silver coins */
-  people: new Map(), ranks: [], coins: { wishes: [], log: [] },
+  /** everybody with a level and a rank, by id; the ten ranks; the rules and wishes about silver coins; the room for gold */
+  people: new Map(), ranks: [], coins: { wishes: [], log: [] }, gold: {},
 }
 export const main = S.role !== 'stage'
 export const screenId = main ? 'main' : new URLSearchParams(location.search).get('screen') || 'main'
@@ -40,6 +40,7 @@ on('cams', m => { S.cams = m.cams })
 on('people', m => { S.people = new Map(m.people.map(p => [p.id, p])); drawFaces() })
 on('person', m => { S.people.set(m.person.id, m.person); drawFaces(m.person.id) })
 on('coins', m => { S.coins = m.coins })
+on('gold', m => { S.gold = m.gold })
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export const lerp = (a, b, k) => a + (b - a) * k

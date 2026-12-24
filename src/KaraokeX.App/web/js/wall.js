@@ -12,7 +12,7 @@ const givers = () => h('section.panel.crest', h('h2', 'สายเปย์ค�
 /** Whoever is known for the highest rank here, from the second one on: with nothing but beginners there is nothing to show. */
 const famous = () => { const best = [...S.people.values()].filter(p => p.rank > 1).sort((a, b) => b.rank - a.rank || b.level - a.level).slice(0, 3); return best.length ? h('section.panel.crest', h('h2', 'แรงก์สูงสุด'), best.map(p => h('div.rank.card', face(p.id, p.name, p.avatar), h('div.grow', h('div.clip', p.name), h('small.muted', rankName(p.rank)))))) : null }
 const code = () => S.phone.on && S.phone.url ? h('section.panel.crest.scan', h('h2', 'ส่งของขวัญ'), qr(S.phone.url, 'สแกนเพื่อส่งของขวัญ'), h('p', 'สแกนด้วยมือถือ', h('br'), 'ต่อ Wi‑Fi เดียวกัน')) : null
-const card = (m, i) => h('div.giftcard.panel', { class: i ? '' : 'big' }, giftImage(m.gift), h('div.grow', h('div.row', face(m.person, m.from, m.avatar), h('b.clip', m.from)), h('div', `ส่ง${m.name}`, m.count > 1 && h('b.many', ` ×${m.count}`), !m.stage && m.receiver && ` ให้ ${m.receiver}`)))
+const card = (m, i) => h('div.giftcard.panel', { class: (i ? '' : 'big') + (m.gold ? ' gold' : '') }, giftImage(m.gift), h('div.grow', h('div.row', face(m.person, m.from, m.avatar), h('b.clip', m.from)), h('div', `ส่ง${m.name}`, m.count > 1 && h('b.many', ` ×${m.count}`), !m.stage && m.receiver && ` ให้ ${m.receiver}`)))
 
 export const root = h('div.wall', { hidden: true })
 function wall() {

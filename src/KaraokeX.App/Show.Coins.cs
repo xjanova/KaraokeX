@@ -253,7 +253,7 @@ internal sealed partial class Show
             to = near.Select(x => new { id = x.Id, name = x.Name, avatar = x.Avatar, rank = x.Rank, stage = x == star }).ToList(),
             news = p?.News.Where(n => n.No > heard).Select(n => new { no = n.No, what = n.What }).ToList() ?? [],
             gifts = Gifts.Select(g => new { id = g.Id, name = g.Name, price = g.Price }),
-            show = PhoneView(c.Mark, star),
+            show = PhoneView(c.Mark, star), gold = GoldUrl is { } url ? new { url, account = p?.Account ?? "" } : null,
         };
     });
 

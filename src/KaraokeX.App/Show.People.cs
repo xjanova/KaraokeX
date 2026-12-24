@@ -93,11 +93,13 @@ internal sealed partial class Show
         var waiting = _queue.FindAll(q => q.Person == p.Id);
         foreach (var q in waiting) { q.Singer = name; q.Avatar = avatar; }
         if (waiting.Count > 0) QueueChanged();
+        if (_now?.Person == p.Id) { _now.Singer = name; _now.Avatar = avatar; SendState(); }
     }
 
     /// <summary>Two entries are the same human being, for example a name of the list and a phone.</summary>
     private void Unite(Person from, Person into)
     {
+        Unlink(from); // an account must not get the gold of somebody else without being asked again
         _people.Merge(from, into);
         if (_set.Singers.RemoveAll(s => s.Id == from.Id) > 0)
         {
@@ -108,7 +110,7 @@ internal sealed partial class Show
         foreach (var s in _memory.History) if (s.Person == from.Id) s.Person = into.Id;
         foreach (var g in _memory.Givers) if (g.Person == from.Id) { g.Person = into.Id; g.Name = into.Name; g.Avatar = into.Avatar; }
         foreach (var q in _queue) if (q.Person == from.Id) { q.Person = into.Id; q.Singer = into.Name; q.Avatar = into.Avatar; }
-        if (_now?.Person == from.Id) _now.Person = into.Id;
+        if (_now?.Person == from.Id) { _now.Person = into.Id; _now.Singer = into.Name; _now.Avatar = into.Avatar; }
         _asks.RemoveAll(a => a.Who == from);
         TouchPeople();
         TouchMemory();
@@ -133,6 +135,7 @@ internal sealed partial class Show
         Host();
         var p = Known(a.Text("person", 40));
         if (Star == p) throw new UserError("คนนี้กำลังร้องอยู่ รอให้เพลงจบก่อนนะคะ");
+        Unlink(p);
         _people.All.Remove(p);
         _set.Singers.RemoveAll(s => s.Id == p.Id);
         if (_set.Singer == p.Id) _set.Singer = "";
