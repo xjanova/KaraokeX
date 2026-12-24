@@ -30,6 +30,8 @@ internal interface IShell
     void KeepAwake(bool on);
     void OpenFolder(string path);
     void OpenPage(string url);
+    /// <summary>A secure page anywhere; only for addresses that came from the site.</summary>
+    void OpenLink(Uri url);
     void Quit();
 }
 
@@ -82,6 +84,8 @@ internal sealed partial class Show : IDisposable
         else if (_set.Folders.Count == 0 && SongLibrary.FindExtreme(AppContext.BaseDirectory) is { } near) _set.Folders.Add(near);
         _license = Json.Load<LicenseFile>(LicensePath);
         _license.Key ??= "";
+        if (options.SiteKey is { } file) _testKey = File.ReadAllText(file);
+        _rights = Rights.Read(_license.Permit ?? "", _license.Key, _testKey);
         _site = new Site(options.Site);
         foreach (var f in _set.Folders) SoundSetup.FindFonts(_set.Sound, f);
         SoundSetup.AddOwn(_set.Sound);
@@ -102,6 +106,7 @@ internal sealed partial class Show : IDisposable
             if (!speaker && _set.MicDevice.Length == 0) Engine.Mic.Reopen();
         });
         Phone = new PhoneServer(this);
+        LoadXman();
 
         foreach (var q in _memory.Queue) { q.Uid = ++_uid; _queue.Add(q); }
         _thread = new Thread(Loop) { Name = "show", IsBackground = true };
@@ -153,6 +158,8 @@ internal sealed partial class Show : IDisposable
         if (_nextAt > 0 && now >= _nextAt) { _nextAt = 0; PlayNext(); }
         if (_saveAt > 0 && now >= _saveAt) Save();
         if (now >= _siteAt) AskSite();
+        if (now >= _xmanAt) AskXman(false);
+        if (_film is { Ready: false } f && now - f.Since > 30_000) FilmFailed("วีดีโอเปิดไม่ขึ้น ตรวจอินเทอร์เน็ตแล้วลองใหม่นะคะ");
     }
 
     /// <summary>Settings changed: write them soon, not at every step of a slider.</summary>

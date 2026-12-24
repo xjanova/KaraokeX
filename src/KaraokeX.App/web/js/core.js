@@ -5,7 +5,7 @@ export const S = {
   role: new URLSearchParams(location.search).get('role') || 'main',
   state: { phase: 'idle', playing: false, key: 0, tempo: 1, coins: 0, mic: {} }, song: null, result: null, queue: [], library: {}, singers: { list: [], current: '' },
   favourites: new Set(), gifts: [], pads: [], ranking: [], options: {}, presets: [], programs: [], drums: {}, families: { melodic: [], drum: [] }, devices: { speakers: [], mics: [] }, phone: {},
-  ui: {}, license: {}, update: { version: '', percent: -1 },
+  ui: {}, license: {}, xman: {}, update: { version: '', percent: -1 },
 }
 export const main = S.role !== 'stage'
 
@@ -140,6 +140,11 @@ export function confirm(title, text, yes = 'ตกลง', danger = false) {
     let answer = false
     const d = dialog(title, [h('p', text), h('div.row.end', button('ยกเลิก', null, () => d.close()), button(yes, null, () => { answer = true; d.close() }, danger ? 'main' : 'main', { autofocus: true }))], { onclose: () => done(answer) })
   })
+}
+
+/** Asks before a song that is being sung is replaced. */
+export async function mayChange() {
+  return S.state.phase !== 'singing' && S.state.phase !== 'loading' || await confirm('เปลี่ยนเพลงเลยไหม', `กำลังร้อง “${S.state.now?.title ?? ''}” อยู่${S.state.now?.video ? '' : ' ถ้าเปลี่ยนเลยเพลงนี้จะไม่ได้คะแนน'}`, 'เปลี่ยนเพลง')
 }
 
 /** Gift picture; a missing one is drawn from the emoji font, so a gift can never be invisible. */

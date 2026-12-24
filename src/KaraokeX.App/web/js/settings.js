@@ -47,6 +47,7 @@ const pages = {
     return [h('label.field', h('span', 'ลำโพง'), choose(list(S.devices.speakers), S.options.speaker, v => set({ speaker: v }), 'ลำโพง')), h('label.field', h('span', 'ไมค์'), choose(list(S.devices.mics), S.options.micDevice, v => set({ micDevice: v }), 'ไมค์')),
       h('p', { class: S.state.output === 'on' ? 'muted' : '' }, S.state.output === 'on' ? 'ลำโพงทำงานปกติ' : 'ยังเปิดลำโพงไม่ได้ โปรแกรมจะลองใหม่เองเรื่อย ๆ'),
       dial({ label: 'ชดเชยลำโพงที่เสียงช้า (ทีวี/บลูทูธ)', max: 0.6, step: 0.01, value: S.options.speakerDelay, show: v => `${Math.round(v * 1000)} ms`, oninput: v => { clearTimeout(set.t); set.t = setTimeout(() => set({ speakerDelay: v }), 200) } }), h('p.muted', 'ถ้าเนื้อเพลงวิ่งนำเสียง ให้เพิ่มจนเนื้อตรงกับเสียงที่ได้ยิน'),
+      h('p.muted', 'คาราโอเกะแบบวีดีโอ: เสียงดนตรีออกที่ลำโพงหลักของ Windows ส่วนเสียงไมค์ออกที่ลำโพงที่เลือกไว้ตรงนี้ เลือกให้ตรงกันจะดีที่สุด'),
       option('safeBuffer', 'เครื่องช้า: ใช้บัฟเฟอร์ยาวขึ้น', 'กันเสียงสะดุด แต่เสียงไมค์จะช้าลงเล็กน้อย')]
   },
   library: () => [library.page(),
@@ -58,7 +59,7 @@ const pages = {
   },
   phone: () => [phonePanel(true), option('phoneSongs', 'ให้จองเพลงจากมือถือได้')],
   keys: () => [h('div.keys', [['Space', 'พัก / เล่นต่อ'], ['N', 'เพลงต่อไป'], ['/', 'ค้นหาเพลง'], ['G', 'ส่งของขวัญ'], ['M', 'เปิด / ปิดไมค์'], ['C', 'แสดง / ซ่อนคอร์ด'], ['T', 'แสดง / ซ่อนแท็บกีตาร์'], ['+  −', 'เพิ่ม / ลดคีย์'], ['[  ]', 'ช้าลง / เร็วขึ้น'], ['←  →', 'ถอย / ข้าม 5 วินาที'], ['↑  ↓', 'เสียงดนตรีดังขึ้น / เบาลง'], ['1 – 8', 'เสียงประกอบ ปรบมือ เฮ แตร'], ['F11', 'เต็มจอ'], ['Esc', 'ปิดหน้าต่างที่เปิดอยู่']].map(([k, t]) => [h('kbd', k), h('span', t)]))],
-  about: () => [about.page(), option('checkUpdates', 'ตรวจหาเวอร์ชันใหม่ให้เอง', 'ถามเว็บ XMAN Studio เงียบ ๆ ตอนไม่ได้ร้องเพลง')],
+  about: () => [about.page(), option('checkUpdates', 'ตรวจหาเวอร์ชันใหม่ให้เอง', 'ถามเว็บ XMAN Studio เงียบ ๆ ตอนไม่ได้ร้องเพลง'), option('news', 'แสดงข่าวและเพลงใหม่จาก XMAN Studio', 'โหลดมาเก็บไว้ในเครื่อง ชั่วโมงละครั้งตอนไม่ได้ร้องเพลง')],
 }
 on('scan', m => { scan = m; if (sheet.name() === 'settings' && tab === 'library') go('library') })
 on('phone', () => { if (sheet.name() === 'settings' && tab === 'phone') go('phone') })

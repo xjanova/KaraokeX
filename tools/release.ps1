@@ -7,6 +7,8 @@ $root = Split-Path $PSScriptRoot -Parent
 if (-not $Out) { $Out = Join-Path $root 'out' }
 [xml]$props = Get-Content (Join-Path $root 'Directory.Build.props') -Raw
 $version = ([string]$props.Project.PropertyGroup.Version).Trim()
+# without the site's public key no licence could be checked
+if ((Get-Content (Join-Path $root 'src\KaraokeX.App\Rights.cs') -Raw) -notmatch 'BEGIN PUBLIC KEY') { throw 'Rights.cs has no public key' }
 $app = Join-Path $Out "KaraokeX-$version"
 $release = Join-Path $Out 'release'
 foreach ($d in $app, $release) { if (Test-Path $d) { Remove-Item $d -Recurse -Force } }

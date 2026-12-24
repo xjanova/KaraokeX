@@ -7,6 +7,8 @@ internal sealed partial class Show
 {
     private readonly Site _site;
     private LicenseFile _license = new();
+    private readonly string? _testKey;
+    private Rights? _rights;
     private UpdateInfo? _update;
     private CancellationTokenSource? _updating;
     private int _updatePercent = -1;
@@ -15,7 +17,7 @@ internal sealed partial class Show
 
     private string LicensePath => Path.Combine(Options.Data, "license.json");
 
-    private object LicenseInfo() => new { registered = _license.Key.Length > 0, key = _license.Key.Length > 4 ? "•••• " + _license.Key[^4..] : "" };
+    private object LicenseInfo() => new { registered = _license.Key.Length > 0, key = _license.Key.Length > 4 ? "•••• " + _license.Key[^4..] : "", video = _rights?.Has("metalx") ?? false };
     private object UpdateState() => new { version = _update?.Version ?? "", notes = _update?.Notes ?? "", size = _update?.Size ?? 0, percent = _updatePercent, installed = About.Installed };
     private void SendLicense() => Send(new { type = "license", license = LicenseInfo() });
     private void SendUpdate() => Send(new { type = "update", update = UpdateState() });
@@ -26,7 +28,7 @@ internal sealed partial class Show
         if (_playing || _phase == "loading") { _siteAt = Now + 60_000; return; }
         _siteAt = Now + 12 * 3_600_000;
         var key = _license.Key;
-        var due = key.Length > 0 && (DateTime.UtcNow - _license.Checked).Duration() > TimeSpan.FromDays(1);
+        var due = key.Length > 0 && (_rights is null || (DateTime.UtcNow - _license.Checked).Duration() > TimeSpan.FromDays(1));
         var look = _set.CheckUpdates && _updating is null;
         if (!due && !look) return;
         Task.Run(async () =>
@@ -38,10 +40,11 @@ internal sealed partial class Show
                 {
                     if (_license.Key != key || answer == KeyAnswer.Unknown) return;
                     if (answer == KeyAnswer.Yes) _license.Checked = DateTime.UtcNow;
-                    else { _license = new LicenseFile(); Log.Write("licence: no longer on this PC"); }
+                    else { _license = new LicenseFile(); _rights = null; Log.Write("licence: no longer on this PC"); }
                     Json.Save(LicensePath, _license);
                     SendLicense();
                 });
+                if (answer == KeyAnswer.Yes) await RenewRights(key);
             }
             if (!look) return;
             try { var u = await _site.NewVersion(); Post(() => { if (_updating is null) { _update = u; SendUpdate(); } }); }
@@ -49,10 +52,16 @@ internal sealed partial class Show
         });
     }
 
+    private sealed record OtherPc(bool Other);
+
     private object? Register(Args a)
     {
         var key = Site.CleanKey(a.Text("key", 200)) ?? throw new UserError("คีย์ไม่ครบหรือพิมพ์ผิด คีย์ฟรีหน้าตาแบบ FREE-XXXX-XXXX-XXXX-XXXX");
-        var move = a.Bool("move", false);
+        return Register(key, a.Bool("move", false));
+    }
+
+    private Task<object?> Register(string key, bool move)
+    {
         if (_asking) throw new UserError("กำลังลงทะเบียนอยู่ รอสักครู่นะคะ");
         _asking = true;
         return Task.Run<object?>(async () =>
@@ -60,7 +69,7 @@ internal sealed partial class Show
             try
             {
                 var (answer, code) = await _site.Activate(key, move);
-                if (answer == KeyAnswer.OtherPc) return new { other = true };
+                if (answer == KeyAnswer.OtherPc) return new OtherPc(true);
                 if (answer != KeyAnswer.Yes)
                 {
                     Log.Write("licence: " + code);
@@ -75,13 +84,78 @@ internal sealed partial class Show
                 return await OnShow(() =>
                 {
                     _license = new LicenseFile { Key = key, Since = DateTime.UtcNow, Checked = DateTime.UtcNow };
+                    _rights = null;
+                    _joinKey = "";
                     Json.Save(LicensePath, _license);
                     SendLicense();
-                    return (object?)new { other = false };
+                    _ = Task.Run(() => RenewRights(key));
+                    return (object?)new OtherPc(false);
                 });
             }
             finally { Post(() => _asking = false); }
         });
+    }
+
+    /// <summary>Gets a new permit for the key. The old one stays when the site does not answer.</summary>
+    private async Task<(Rights? Rights, string Code)> RenewRights(string key)
+    {
+        var (token, code) = await _site.Permit(key);
+        var fresh = token.Length > 0 ? Rights.Read(token, key, _testKey) : null;
+        var refused = code is "INVALID_LICENSE" or "LICENSE_REVOKED" or "OTHER_DEVICE";
+        if (fresh is null) Log.Write($"permit: {(token.Length > 0 ? "not genuine" : code)}");
+        if (fresh is not null || refused)
+            await OnShow(() =>
+            {
+                if (_license.Key != key) return false;
+                _rights = fresh;
+                _license.Permit = fresh is null ? "" : token;
+                Json.Save(LicensePath, _license);
+                SendLicense();
+                return true;
+            });
+        return (fresh, fresh is null && token.Length > 0 ? "BAD_PERMIT" : code);
+    }
+
+    // ---------------------------------------------------------------- joining an XMAN account, without typing a key
+
+    private CancellationTokenSource? _joining;
+    private string _joinPage = "", _joinKey = "";
+
+    private object? Join()
+    {
+        _joining?.Cancel();
+        var stop = _joining = new CancellationTokenSource();
+        return Task.Run<object?>(async () =>
+        {
+            if (await _site.Join() is not { } j) throw new UserError("ยังติดต่อเว็บ XMAN Studio ไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่ หรือวางคีย์เองด้านล่าง");
+            if (stop.IsCancellationRequested) return null;
+            await OnShow(() => { _joinPage = j.Url; Shell?.OpenPage(j.Url); return true; });
+            _ = Task.Run(() => WaitForJoin(j.Secret, j.Seconds, j.Interval, stop.Token));
+            return new { code = j.Code };
+        });
+    }
+
+    private async Task WaitForJoin(string secret, int seconds, int interval, CancellationToken stop)
+    {
+        void Tell(string state, string text = "") { if (!stop.IsCancellationRequested) Post(() => Send(new { type = "join", state, text })); }
+        try
+        {
+            for (var end = Now + seconds * 1000L; Now < end;)
+            {
+                await Task.Delay(interval * 1000, stop);
+                var (status, got) = await _site.Joined(secret);
+                if (status == "expired") break;
+                if (status != "done") continue;
+                if (Site.CleanKey(got) is not { } key) { Tell("failed", "เว็บส่งคีย์มาไม่ครบ กดเชื่อมบัญชีใหม่อีกครั้งนะคะ"); return; }
+                await OnShow(() => { _joinKey = key; return true; });
+                try { Tell(await await OnShow(() => Register(key, false)) is OtherPc { Other: true } ? "other" : "done"); }
+                catch (UserError e) { Tell("failed", e.Message); }
+                return;
+            }
+            Tell("expired");
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception e) { Log.Error("join", e); Tell("failed", "เชื่อมบัญชีไม่สำเร็จ ลองใหม่อีกครั้งนะคะ"); }
     }
 
     private object? CheckUpdate()
@@ -102,7 +176,8 @@ internal sealed partial class Show
         if (_update is not { } u) throw new UserError("ใช้เวอร์ชันล่าสุดอยู่แล้ว");
         if (IsSinging) throw new UserError("รอให้เพลงจบก่อน แล้วค่อยอัปเดตนะคะ");
         // the zip has no installer behind it, and a file without a checksum is never started
-        if (!About.Installed || u.Sha256.Length != 64) { Shell?.OpenPage(Site.Page); return new { page = true }; }
+        // updates by one click come with the free key; the download on the site is open to everybody
+        if (!About.Installed || _license.Key.Length == 0 || u.Sha256.Length != 64) { Shell?.OpenPage(Site.Page); return new { page = true }; }
         var stop = _updating = new CancellationTokenSource();
         _updatePercent = 0;
         SendUpdate();

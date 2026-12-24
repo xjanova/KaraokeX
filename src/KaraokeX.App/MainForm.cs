@@ -166,7 +166,13 @@ internal sealed class MainForm : Form, IShell
 
     public void OpenPage(string url)
     {
-        if (!url.StartsWith(App.Site.Home, StringComparison.Ordinal)) return;
+        if (url.StartsWith(App.Site.Home, StringComparison.Ordinal)) Browse(url);
+    }
+
+    public void OpenLink(Uri url) { if (url.Scheme == Uri.UriSchemeHttps) Browse(url.AbsoluteUri); }
+
+    private void Browse(string url)
+    {
         BeginInvoke(() =>
         {
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true })?.Dispose(); }
