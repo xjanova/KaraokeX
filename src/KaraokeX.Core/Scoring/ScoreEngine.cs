@@ -14,6 +14,8 @@ public sealed record ScoreResult
     public int BestCombo { get; init; }
     public int NotesHit { get; init; }
     public int NotesTotal { get; init; }
+    /// <summary>How much of the song was judged, 0 to 1. What was skipped or cut off is missing.</summary>
+    public double Share { get; init; }
     /// <summary>False when the song has no tune to compare with; the score then rests on rhythm and harmony.</summary>
     public bool Exact { get; init; }
     /// <summary>False when the microphone heard nothing.</summary>
@@ -310,7 +312,7 @@ public sealed class ScoreEngine
             Total = points,
             Pitch = Mark(pitch), Timing = Mark(timing), Sustain = Mark(sustain), Vibrato = Mark(vibrato),
             Stars = points switch { >= 90 => 5, >= 78 => 4, >= 62 => 3, >= 42 => 2, >= 15 => 1, _ => 0 },
-            BestCombo = _bestCombo, NotesHit = _hit, NotesTotal = _notes.Count,
+            BestCombo = _bestCombo, NotesHit = _hit, NotesTotal = _notes.Count, Share = _shares.Count / (double)_notes.Count,
             Exact = _exact, Sang = _voiced > 50,
         };
     }

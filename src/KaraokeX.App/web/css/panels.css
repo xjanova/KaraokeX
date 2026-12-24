@@ -163,10 +163,7 @@ kbd{font:inherit;font-weight:600;background:var(--chip);color:var(--chip-text);b
 .gift:hover img,.gift.pick img{transform:scale(1.12) rotate(-4deg)}
 .gift .name{align-self:end}
 .gift .price{align-self:start;display:flex;align-items:center;gap:.3rem;font-weight:500;color:var(--soft)}
-.gift .price svg,.coins b svg{color:#e3a008}
-.coins{padding-right:.2rem}
-.coins b{background:none;color:inherit;padding:.3rem .2rem .3rem .6rem}
-.coins>b:nth-child(2){padding-left:0;font-size:1.15rem}
+.gift .price svg{color:#e3a008}
 .step.wide{justify-content:space-between}
 .step.wide output{font-size:1.5rem;flex:1}
 .pads{display:flex;flex-wrap:wrap;gap:.4rem}

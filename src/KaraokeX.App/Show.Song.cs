@@ -49,23 +49,25 @@ internal sealed partial class Show
 
     // ---------------------------------------------------------------- queue
 
-    private QueueItem Enqueue(string code, string? singer, bool next, bool phone, string? guest = null, int avatar = 0, string mark = "")
+    private QueueItem Enqueue(string code, string? singer, bool next, Person? guest = null, string mark = "")
     {
         var song = Find(code);
-        return Enqueue(new QueueItem { Code = song.Code, Title = song.Title, Artist = song.Artist, Key = song.Key, Phone = phone, Guest = mark }, singer, next, guest, avatar);
+        return Enqueue(new QueueItem { Code = song.Code, Title = song.Title, Artist = song.Artist, Key = song.Key, Phone = guest is not null, Guest = mark }, singer, next, guest);
     }
 
-    private QueueItem Enqueue(QueueItem item, string? singer, bool next, string? guest = null, int avatar = 0)
+    private QueueItem Enqueue(QueueItem item, string? singer, bool next, Person? guest = null)
     {
         if (_queue.Count >= 300) throw new UserError("คิวเต็มแล้ว ลบบางเพลงออกก่อนนะคะ");
-        var who = guest is null ? _set.Singers.FirstOrDefault(s => s.Id == (singer is { Length: > 0 } ? singer : _set.Singer)) : null;
+        SungBy(item, guest ?? Chosen(singer));
         item.Uid = ++_uid;
-        item.Singer = guest ?? who?.Name ?? "";
-        item.Avatar = guest is null ? who?.Avatar ?? 0 : avatar;
         if (next) _queue.Insert(0, item); else _queue.Add(item);
         QueueChanged();
         return item;
     }
+
+    /// <summary>The singer a screen asked for, or the one that is chosen now.</summary>
+    private Person? Chosen(string? singer) => _set.Singers.Find(s => s.Id == (singer is { Length: > 0 } ? singer : _set.Singer)) is { } s ? Follow(s) : null;
+    private static QueueItem SungBy(QueueItem item, Person? p) { item.Person = p?.Id ?? ""; item.Singer = p?.Name ?? ""; item.Avatar = p?.Avatar ?? 0; return item; }
 
     private static readonly Song Demo = new() { Code = DemoSong.Code, Title = DemoSong.Title, Artist = DemoSong.Artist, Key = "G", File = "" };
 
@@ -222,7 +224,7 @@ internal sealed partial class Show
         var beats = s.Midi.Beats();
         return new
         {
-            type = "song", uid = item.Uid, code = item.Code, title = item.Title, artist = item.Artist, singer = item.Singer, avatar = item.Avatar,
+            type = "song", uid = item.Uid, code = item.Code, title = item.Title, artist = item.Artist, singer = item.Singer, avatar = item.Avatar, person = item.Person,
             key = item.Key.Length > 0 ? item.Key : s.Lyrics.HeaderKey, bpm = (int)Math.Round(s.Midi.MainBpm()), duration = Ms(s.Duration),
             first = Ms(s.FirstVocal), last = Ms(s.LastVocal), exact = s.CanScorePitch, guide = s.MelodyChannel, melody,
             lines = s.Lyrics.Lines.Select(l => new { s = l.Text, t = l.Times.Select(Ms), n = PreparedSong.IsNotSung(l.Text) ? 1 : 0 }),
@@ -338,31 +340,35 @@ internal sealed partial class Show
         Engine.Pause();
         Engine.Recorder.Stop();
         ScoreResult r;
+        var end = Engine.PositionAt(AudioEngine.Now()).Time;
         lock (_scoreGate)
         {
-            r = _score?.Finish(Engine.PositionAt(AudioEngine.Now()).Time + 0.5) ?? new ScoreResult();
+            r = _score?.Finish(end + 0.5) ?? new ScoreResult();
             _score = null;
         }
         var p = new Performance
         {
-            At = DateTime.Now, Code = item.Code, Title = item.Title, Artist = item.Artist, Singer = item.Singer, Avatar = item.Avatar,
+            At = DateTime.Now, Code = item.Code, Title = item.Title, Artist = item.Artist, Singer = item.Singer, Person = item.Person, Avatar = item.Avatar,
             Total = r.Total, Stars = r.Stars, Combo = r.BestCombo, Gifts = _giftPoints, Exact = r.Exact, Sang = r.Sang,
         };
         _memory.History.Add(p);
         TouchMemory();
-        var coins = r.Sang ? r.Total * 3 : 0;
-        _set.Coins = Math.Min(9_999_999, _set.Coins + coins);
-        Touch();
+        // only what was really sung counts, and nobody gets rich or famous with the short demo
+        var part = r.Sang && item.Code != DemoSong.Code ? r.Share * Math.Clamp(_song.Duration / 90, 0, 1) : 0;
+        var coins = (int)Math.Round(r.Total * _people.Rules.PerPoint * part);
+        var singer = _people.ById(item.Person);
+        if (singer is null) { _set.Coins = Math.Min(Person.MostSilver, _set.Coins + coins); Touch(); }
+        var earned = singer is not null && part > 0 ? Reward(singer, r, p, _song.Duration, coins) : null;
 
         var tonight = _memory.Tonight(200);
         var rank = tonight.IndexOf(p) + 1;
         var auto = _set.AutoNext && _queue.Count > 0;
         var wait = r.Sang ? 14 : 5;
-        Phone.SongEnded();
+        if (end > Math.Min(60, _song.Duration / 2)) AudienceCoins();
         _phase = "result";
         _result = new
         {
-            type = "result", code = item.Code, title = item.Title, artist = item.Artist, singer = item.Singer, avatar = item.Avatar,
+            type = "result", code = item.Code, title = item.Title, artist = item.Artist, singer = item.Singer, avatar = item.Avatar, person = item.Person, earned,
             total = r.Total, pitch = r.Pitch, timing = r.Timing, sustain = r.Sustain, vibrato = r.Vibrato, stars = r.Stars, combo = r.BestCombo,
             hit = r.NotesHit, notes = r.NotesTotal, exact = r.Exact, sang = r.Sang, word = Praise(r.Stars), coins, rank, top = Ranking(tonight, p),
             gifts = Gifts.Where(g => _gifts.ContainsKey(g.Id)).Select(g => new { id = g.Id, name = g.Name, count = _gifts[g.Id] }), giftPoints = _giftPoints,
@@ -370,13 +376,14 @@ internal sealed partial class Show
         };
         Send(_result);
         SendState();
+        Crown(tonight);
         if (r.Sang) Announce(r.Stars);
         if (auto) _nextAt = Now + wait * 1000;
         Shell?.KeepAwake(auto);
     }
 
     private List<object> Ranking(List<Performance> tonight, Performance? me) =>
-        [.. tonight.Take(5).Select((p, i) => (object)new { rank = i + 1, singer = p.Singer, avatar = p.Avatar, title = p.Title, total = p.Total, gifts = p.Gifts, me = ReferenceEquals(p, me) })];
+        [.. tonight.Take(5).Select((p, i) => (object)new { rank = i + 1, singer = p.Singer, person = p.Person, avatar = p.Avatar, title = p.Title, total = p.Total, gifts = p.Gifts, me = ReferenceEquals(p, me) })];
 
     private void Announce(int stars)
     {
@@ -454,32 +461,6 @@ internal sealed partial class Show
         Engine.Mic.Simulated = (voice, at => _playing && _phase == "singing" ? Engine.PositionAt(at).Time : null);
         Engine.Mic.Reopen();
     }
-
-    // ---------------------------------------------------------------- gifts
-
-    private void Give(string id, int count, string from, int avatar, bool free = false)
-    {
-        var i = Array.FindIndex(Gifts, g => g.Id == id);
-        if (i < 0) throw new UserError("ไม่รู้จักของขวัญนี้");
-        count = Math.Clamp(count, 1, 99);
-        var g = Gifts[i];
-        var price = g.Price * count;
-        if (!free)
-        {
-            if (_set.Coins < price) throw new UserError("เหรียญไม่พอ ร้องเพลงเพิ่มหรือกดเติมเหรียญได้เลย");
-            _set.Coins -= price;
-            Touch();
-        }
-        if (_phase is "singing" or "loading") { _gifts[id] = _gifts.GetValueOrDefault(id) + count; _giftPoints += price; }
-        PlayClip(g.Sound, 0.9f);
-        if (from.Length == 0) from = "ผู้ชม";
-        _memory.Gave(from, avatar, price);
-        TouchMemory();
-        Send(new { type = "gift", gift = id, name = g.Name, count, from, avatar, points = _giftPoints, coins = _set.Coins, givers = Givers() });
-    }
-
-    /// <summary>Who gave most this evening.</summary>
-    private object Givers() => _memory.GiversTonight().Take(6).Select(g => new { name = g.Name, avatar = g.Avatar, points = g.Points }).ToList();
 
     // ---------------------------------------------------------------- messages
 

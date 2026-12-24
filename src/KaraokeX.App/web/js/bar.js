@@ -29,7 +29,11 @@ const badge = h('span.badge', { hidden: true })
 const songs = tool('search', 'เพลง · คิว', 'songs', 'ค้นหาเพลงและดูคิว (/)')
 songs.style.position = 'relative'
 songs.append(badge)
-const tools = { songs, gifts: tool('gift', 'ของขวัญ', 'gifts', 'ส่งของขวัญ (G)'), live: tool('live', 'กล้อง · จอ', 'live', 'กล้องมือถือ กล้อง USB และสิ่งที่แต่ละจอแสดง (L)'), sound: tool('sliders', 'เสียง', 'sound', 'SoundFont แมพเสียง มิกเซอร์ จูนเสียง ไมค์'), settings: tool('gear', 'ตั้งค่า', 'settings', 'ธีมและการตั้งค่า') }
+const honours = tool('trophy', 'แรงก์', 'honours', 'เลเวล แรงก์ โทรฟี่ และเหรียญของทุกคน (R)'), wishes = h('span.badge', { hidden: true, title: 'มีคนขอเหรียญ' })
+honours.style.position = 'relative'
+honours.append(wishes)
+on('coins', m => { wishes.hidden = !m.coins.wishes.length; wishes.textContent = m.coins.wishes.length })
+const tools = { songs, gifts: tool('gift', 'ของขวัญ', 'gifts', 'ส่งของขวัญ (G)'), honours, live: tool('live', 'กล้อง · จอ', 'live', 'กล้องมือถือ กล้อง USB และสิ่งที่แต่ละจอแสดง (L)'), sound: tool('sliders', 'เสียง', 'sound', 'SoundFont แมพเสียง มิกเซอร์ จูนเสียง ไมค์'), settings: tool('gear', 'ตั้งค่า', 'settings', 'ธีมและการตั้งค่า') }
 const look = (ic, text, name, title) => h('button.btn.tool', { type: 'button', title, 'aria-pressed': 'false', onclick: () => setUi({ [name]: !ui(name) }) }, icon(ic), h('span', text))
 const looks = { chords: look('chord', 'คอร์ด', 'chords', 'แสดงคอร์ดเพลง (C)'), tab: look('tab', 'แท็บ', 'tab', 'แสดงแท็บกีตาร์ (T)') }
 const full = iconButton('full', 'เต็มจอ (F11)', () => tell('fullscreen'), 'ghost')

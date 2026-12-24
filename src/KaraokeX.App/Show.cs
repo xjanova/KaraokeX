@@ -82,6 +82,8 @@ internal sealed partial class Show : IDisposable
         _set.Repair();
         _memory = Json.Load<Memory>(MemoryPath);
         _memory.Repair();
+        _people = Json.Load<People>(PeoplePath);
+        StartPeople();
         _set.Cameras.RemoveAll(c => IsPhone(c.Id)); // a phone has to scan the new code
         if (_set.PhoneToken.Length < 10) { _set.PhoneToken = PhoneServer.NewToken(); Touch(); }
 
@@ -167,6 +169,7 @@ internal sealed partial class Show : IDisposable
         if (_saveAt > 0 && now >= _saveAt) Save();
         if (now >= _siteAt) AskSite();
         if (now >= _xmanAt) AskXman(false);
+        if (_openUntil > 0 && now >= _openUntil) LockCoins();
         if (_film is { Ready: false } f && now - f.Since > 30_000) FilmFailed("วีดีโอเปิดไม่ขึ้น ตรวจอินเทอร์เน็ตแล้วลองใหม่นะคะ");
     }
 
@@ -179,6 +182,7 @@ internal sealed partial class Show : IDisposable
         _saveAt = 0;
         if (_dirtySettings) { _dirtySettings = false; Json.Save(SettingsPath, _set); }
         if (_dirtyMemory) { _dirtyMemory = false; _memory.Queue = [.. _queue]; Json.Save(MemoryPath, _memory); }
+        if (_dirtyPeople) { _dirtyPeople = false; Json.Save(PeoplePath, _people); }
     }
 
     // ---------------------------------------------------------------- clients

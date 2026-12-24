@@ -15,7 +15,7 @@ internal sealed partial class Show
         public required int Uid { get; init; }
         public string Source = "";
         public bool Ready, Moving;
-        public double At, Length, Jumped;
+        public double At, Length, Jumped, Seen;
         public long Stamp, Since, JumpEnds;
     }
 
@@ -48,7 +48,7 @@ internal sealed partial class Show
         _phase = "loading";
         _songMessage = new
         {
-            type = "song", video = true, cover = PictureName(_videos.GetValueOrDefault(item.Video)?.Cover), uid = item.Uid, code = item.Code, title = item.Title, artist = item.Artist, singer = item.Singer, avatar = item.Avatar,
+            type = "song", video = true, cover = PictureName(_videos.GetValueOrDefault(item.Video)?.Cover), uid = item.Uid, code = item.Code, title = item.Title, artist = item.Artist, singer = item.Singer, avatar = item.Avatar, person = item.Person,
             key = "", bpm = 0, duration = 0, first = 0, last = 0, exact = false, guide = -1, melody = Array.Empty<int>(), lines = Array.Empty<object>(), beats = Array.Empty<int>(), parts = Array.Empty<object>(), chords = Array.Empty<int>(),
         };
         Send(_songMessage);
@@ -91,6 +91,7 @@ internal sealed partial class Show
         double t = Math.Max(0, a.Float("t", 0)), length = Math.Clamp(a.Float("seconds", 0), 0, 36_000);
         if (Now < f.JumpEnds && Math.Abs(t - f.Jumped) > 2) return null; // still tells the place before the jump
         var moving = a.Bool("playing", false);
+        if (t > f.At) f.Seen += Math.Min(2, t - f.At);
         f.At = t;
         f.Stamp = Now;
         if (moving != f.Moving) { f.Moving = moving; ClockSoon(); }
@@ -127,17 +128,19 @@ internal sealed partial class Show
 
     private void FinishFilm(QueueItem item)
     {
+        var (seen, length) = _film is { } f ? (f.Seen, f.Length) : (0, 0);
         Leave();
         var auto = _set.AutoNext && _queue.Count > 0;
-        Phone.SongEnded();
+        if (seen > Math.Min(60, length / 2)) AudienceCoins();
         _phase = "result";
         _result = new
         {
-            type = "result", video = true, code = item.Code, title = item.Title, artist = item.Artist, singer = item.Singer, avatar = item.Avatar, total = 0, pitch = 0, timing = 0, sustain = 0, vibrato = 0, stars = 0, combo = 0, hit = 0, notes = 0,
+            type = "result", video = true, code = item.Code, title = item.Title, artist = item.Artist, singer = item.Singer, avatar = item.Avatar, person = item.Person, total = 0, pitch = 0, timing = 0, sustain = 0, vibrato = 0, stars = 0, combo = 0, hit = 0, notes = 0,
             exact = false, sang = false, word = "", coins = 0, rank = 0, top = Ranking(_memory.Tonight(200), null), gifts = Array.Empty<object>(), giftPoints = _giftPoints, recording = false, seconds = auto ? 6 : 0,
         };
         Send(_result);
         SendState();
+        if (length > 60 && seen > length * 0.7 && _people.ById(item.Person) is { } p) FilmSung(p);
         if (auto) _nextAt = Now + 6000;
         Shell?.KeepAwake(auto);
     }

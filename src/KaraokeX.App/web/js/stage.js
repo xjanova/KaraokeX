@@ -1,5 +1,5 @@
 // The singing screen: song card, score, melody lane, words, gifts coming in.
-import { S, h, fill, on, ui, withBand, low, scene, clamp, avatar, giftImage, icon, main } from './core.js'
+import { S, h, fill, on, ui, withBand, low, scene, clamp, face, rankName, giftImage, icon, main } from './core.js'
 import { Lyrics } from './lyrics.js'
 import { Lane } from './lane.js'
 import { Strip } from './strip.js'
@@ -23,8 +23,8 @@ export function stars(n) {
   return e
 }
 
-const title = h('div.title.clip'), artist = h('div.artist.clip'), key = h('span'), tempo = h('span')
-const card = h('div.songcard.panel.crest', h('div.grow', title, artist), h('div.chips', h('span.chip', h('b', 'คีย์'), key), h('span.chip', h('b', 'จังหวะ'), tempo)))
+const title = h('div.title.clip'), artist = h('div.artist.clip'), key = h('span'), tempo = h('span'), who = h('div', { hidden: true })
+const card = h('div.songcard.panel.crest', who, h('div.grow', title, artist), h('div.chips', h('span.chip', h('b', 'คีย์'), key), h('span.chip', h('b', 'จังหวะ'), tempo)))
 const total = h('div.total', '0'), combo = h('div.combo.off', 'x0'), starRow = stars(0)
 const bulbs = h('div.bulbs', Array.from({ length: 18 }, (_, i) => h('i', { style: { '--i': i } })))
 const score = h('div.scorebox.panel', bulbs, total, starRow, combo)
@@ -74,6 +74,9 @@ export function parts() {
 }
 
 export function load(song) {
+  const star = S.people.get(song?.person)
+  who.hidden = !star
+  fill(who, star && face(star.id, star.name, star.avatar))
   title.textContent = song?.title ?? ''
   artist.textContent = [song?.artist, song?.singer && `ร้องโดย ${song.singer}`].filter(Boolean).join(' · ')
   root.classList.toggle('video', !!song?.video)
@@ -93,7 +96,7 @@ export function load(song) {
   const first = lyrics.lines[0]?.start ?? 1e9
   titleUntil = clamp(first - 3200, 2600, 6500)
   titleCard.classList.remove('bye')
-  fill(titleCard, h('div.t', song.title), h('div.s', song.artist), song.singer && h('div.s', `♪ ${song.singer} ♪`))
+  fill(titleCard, h('div.t', song.title), h('div.s', song.artist), star ? h('div.s.onstage', face(star.id, star.name, star.avatar, 'huge'), h('div', star.name, h('small', `${rankName(star.rank)} · เลเวล ${star.level}`))) : song.singer && h('div.s', `♪ ${song.singer} ♪`))
   size()
 }
 
@@ -162,11 +165,14 @@ function say(text, colour) {
   setTimeout(() => e.remove(), 800)
 }
 
-on('gift', m => {
-  const e = h('div.feedcard.panel', giftImage(m.gift), h('div.grow', h('div.who.row', avatar(m.from, m.avatar), h('span.clip', m.from)), h('div.what', `ส่ง${m.name}`, m.count > 1 && h('b.many', ` ×${m.count}`))))
+/** A card that comes in beside the song and leaves by itself. */
+export function beside(e) {
   feed.prepend(e)
   while (feed.children.length > 4) feed.lastChild.remove()
   setTimeout(() => { e.classList.add('bye'); setTimeout(() => e.remove(), 500) }, 9000)
+}
+on('gift', m => {
+  beside(h('div.feedcard.panel', { class: m.gold ? 'gold' : '' }, giftImage(m.gift), h('div.grow', h('div.who.row', face(m.person, m.from, m.avatar), h('span.clip', m.from)), h('div.what', `ส่ง${m.name}`, m.count > 1 && h('b.many', ` ×${m.count}`), !m.stage && m.receiver && ` ให้ ${m.receiver}`))))
   if (ui('gifts') && !video.showing()) fx.gift(m.gift, m.count) // a film moves aside for the card instead
 })
 
