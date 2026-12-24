@@ -176,10 +176,10 @@ internal sealed partial class Show
         });
     }
 
-    private UserError NeedKey()
+    private UserError NeedKey(string why = "เพลงนี้ร้องฟรีเมื่อมีไลเซนส์")
     {
         Post(() => Send(new { type = "license.need" }));
-        return new UserError("เพลงนี้ร้องฟรีเมื่อมีไลเซนส์ กดรับไลเซนส์ฟรีก่อนนะคะ");
+        return new UserError(why + " กดรับไลเซนส์ฟรีก่อนนะคะ");
     }
 
     private void ClearDownloads()

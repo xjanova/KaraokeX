@@ -8,6 +8,8 @@ export const S = {
   ui: {}, license: {}, xman: {}, update: { version: '', percent: -1 },
   /** all screens, and the settings in which this one differs from the main window */
   screens: [], own: {}, cams: { list: [], pair: {} }, air: { on: false, places: [] }, givers: [], face: false,
+  /** everybody with a level and a rank, by id; the ten ranks; the rules and wishes about silver coins; the room for gold */
+  people: new Map(), ranks: [], coins: { wishes: [], log: [] }, gold: {},
 }
 export const main = S.role !== 'stage'
 export const screenId = main ? 'main' : new URLSearchParams(location.search).get('screen') || 'main'
@@ -38,6 +40,10 @@ export function setUi(set) { Object.assign(S.ui, set); emit('ui-changed', set); 
 on('screens', m => { S.screens = m.screens; S.own = S.screens.find(s => s.id === screenId)?.ui ?? {} })
 on('cams', m => { S.cams = m.cams })
 on('air', m => { S.air = m.air })
+on('people', m => { S.people = new Map(m.people.map(p => [p.id, p])); drawFaces() })
+on('person', m => { S.people.set(m.person.id, m.person); drawFaces(m.person.id) })
+on('coins', m => { S.coins = m.coins })
+on('gold', m => { S.gold = m.gold })
 
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 export const lerp = (a, b, k) => a + (b - a) * k
@@ -139,6 +145,22 @@ export function avatar(name, number = 0) {
   return e
 }
 export const avatars = new Set()
+
+export const rankName = n => S.ranks[n - 1]?.name ?? ''
+/** Somebody's picture in the frame of the rank, with the level below; without a person only the picture. Follows every change by itself. */
+export function face(id, name, number = 0, cls = '') {
+  const e = h('span.face', { class: cls })
+  e.person = id || ''
+  e.draw = () => {
+    const p = S.people.get(e.person)
+    e.classList.toggle('framed', !!p)
+    e.title = p ? `${p.name} · เลเวล ${p.level} · ${rankName(p.rank)}` : ''
+    fill(e, avatar(p?.name ?? name, p?.avatar ?? number), p && [h('img.frame', { src: `img/ranks/${p.rank}.webp`, alt: '' }), h('span.lv.num', p.level)])
+  }
+  e.draw()
+  return e
+}
+function drawFaces(id) { for (const e of document.querySelectorAll('.face')) if (id === undefined || e.person === id) e.draw() }
 
 export function toast(text, kind = 'info') {
   const box = document.getElementById('toasts')

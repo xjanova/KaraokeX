@@ -31,7 +31,7 @@ internal sealed partial class Show
         ["ranking"] = (_, _) => Ranking(_memory.Tonight(5), null),
 
         // queue
-        ["queue.add"] = (_, a) => new { uid = Enqueue(a.Text("code"), a.Text("singer"), a.Bool("next", false), false).Uid },
+        ["queue.add"] = (_, a) => new { uid = Enqueue(a.Text("code"), a.Text("singer"), a.Bool("next", false)).Uid },
         ["queue.remove"] = (_, a) => { var uid = a.Int("uid", -1); if (_queue.RemoveAll(q => q.Uid == uid) > 0) QueueChanged(); return null; },
         ["queue.move"] = (_, a) =>
         {
@@ -63,13 +63,13 @@ internal sealed partial class Show
             var uid = a.Int("uid", 0);
             var i = _queue.FindIndex(q => q.Uid == uid);
             if (uid > 0 && i < 0) return null;
-            var item = i >= 0 ? _queue[i] : Enqueue(a.Text("code"), a.Text("singer"), true, false);
+            var item = i >= 0 ? _queue[i] : Enqueue(a.Text("code"), a.Text("singer"), true);
             _queue.Remove(item);
             QueueChanged();
             Play(item);
             return null;
         },
-        ["demo"] = (_, a) => { Play(new QueueItem { Uid = ++_uid, Code = Demo.Code, Title = Demo.Title, Artist = Demo.Artist, Key = Demo.Key, Singer = _set.Singers.Find(s => s.Id == _set.Singer)?.Name ?? "", Avatar = _set.Singers.Find(s => s.Id == _set.Singer)?.Avatar ?? 0 }); return null; },
+        ["demo"] = (_, a) => { Play(SungBy(new QueueItem { Uid = ++_uid, Code = Demo.Code, Title = Demo.Title, Artist = Demo.Artist, Key = Demo.Key }, Chosen(null))); return null; },
         ["pause"] = (_, a) => { SetPlaying(a.Has("on") ? !a.Bool("on", false) : !_playing); return null; },
         ["next"] = (_, _) => { PlayNext(); return null; },
         ["stop"] = (_, _) => { Stop(); return null; },
@@ -95,8 +95,11 @@ internal sealed partial class Show
         ["recording.save"] = (_, _) => SaveRecording(),
 
         // gifts and effects
-        ["gift"] = (_, a) => { Give(a.Text("gift"), a.Int("count", 1), a.Text("from", 24), a.Int("avatar", 0)); return new { coins = _set.Coins }; },
-        ["coins"] = (_, _) => { _set.Coins = Math.Min(9_999_999, _set.Coins + 1000); Touch(); SendState(); return null; },
+        ["gift"] = (_, a) =>
+        {
+            Give(a.Text("gift"), a.Int("count", 1), a.Text("person", 40) is { Length: > 0 } from ? Known(from) : null, a.Text("to", 40) is { Length: > 0 } to ? Known(to) : null);
+            return null;
+        },
         ["pad"] = (_, a) => { PlayClip(a.Text("id")); return null; },
         ["pad.stop"] = (_, _) => { Engine.StopSounds(); return null; },
 
@@ -219,7 +222,26 @@ internal sealed partial class Show
         ["mixer.reset"] = (_, _) => { foreach (var m in Engine.Synth.Mixer) { m.Volume = m.Reverb = m.Chorus = 1; m.Pan = 0; m.Mute = m.Solo = false; m.LockProgram = -1; } return MixerInfo(); },
         ["meters"] = (c, a) => { if (a.Bool("on", false)) _meterClients.Add(c); else _meterClients.Remove(c); return null; },
 
+        // silver coins; the host decides
+        ["coins"] = (_, _) => CoinInfo(),
+        ["coins.fill"] = (_, a) => TopUp(a),
+        ["coins.rules"] = (_, a) => ChangeRules(a),
+        ["coins.answer"] = (_, a) => AnswerWish(a),
+        ["coins.pin"] = (_, a) => ChangePin(a),
+        ["coins.unlock"] = (_, a) => Unlock(a),
+        ["coins.lock"] = (_, _) => LockCoins(),
+        ["gold"] = (_, _) => AskOffer(true),
+        ["gold.on"] = (_, a) => SwitchGold(a),
+        ["gold.link"] = (_, a) => LinkGold(a),
+        ["gold.unlink"] = (_, a) => UnlinkGold(a),
+        ["gold.page"] = (_, _) => { if (_offer.Enabled) Shell?.OpenPage(_offer.Page); return null; },
+
         // people
+        ["people"] = (_, _) => PeopleList(),
+        ["person"] = (_, a) => PersonInfo(Known(a.Text("person", 40))),
+        ["person.merge"] = (_, a) => MergePeople(a),
+        ["person.delete"] = (_, a) => DeletePerson(a),
+        ["person.pair"] = (_, a) => PairPhone(a),
         ["singer.save"] = (_, a) =>
         {
             var name = a.Text("name", 24).Trim();
@@ -228,15 +250,21 @@ internal sealed partial class Show
             if (s is null)
             {
                 if (_set.Singers.Count >= 60) throw new UserError("รายชื่อผู้ร้องเต็มแล้ว ลบชื่อเก่าออกก่อนนะคะ");
-                _set.Singers.Add(s = new Singer { Id = Guid.NewGuid().ToString("N")[..8] });
+                // a guest may become a name of the house and keeps everything
+                _set.Singers.Add(s = _people.ById(a.Text("singer", 40)) is { } known ? new Singer { Id = known.Id, Avatar = known.Avatar } : new Singer { Id = Guid.NewGuid().ToString("N")[..8] });
             }
             s.Name = name;
             s.Avatar = Math.Clamp(a.Int("avatar", s.Avatar), 0, 63);
-            _set.Singer = s.Id;
+            if (a.Bool("choose", true)) _set.Singer = s.Id;
+            Follow(s);
+            var waiting = _queue.FindAll(q => q.Person == s.Id);
+            foreach (var q in waiting) { q.Singer = s.Name; q.Avatar = s.Avatar; }
+            if (waiting.Count > 0) QueueChanged();
+            SendPeople();
             return Singers();
         },
         ["singer.select"] = (_, a) => { _set.Singer = _set.Singers.Exists(s => s.Id == a.Text("singer")) ? a.Text("singer") : ""; return Singers(); },
-        ["singer.delete"] = (_, a) => { _set.Singers.RemoveAll(s => s.Id == a.Text("singer")); if (!_set.Singers.Exists(s => s.Id == _set.Singer)) _set.Singer = ""; return Singers(); },
+        ["singer.delete"] = (_, a) => { _set.Singers.RemoveAll(s => s.Id == a.Text("singer")); if (!_set.Singers.Exists(s => s.Id == _set.Singer)) _set.Singer = ""; SendPeople(); return Singers(); },
 
         // program
         ["ui"] = (_, a) =>
@@ -333,6 +361,7 @@ internal sealed partial class Show
         presets = MicSettings.Presets.Select(p => new { id = p.Id, name = p.Name }),
         programs = SoundNames.Programs, drums = SoundNames.Drums, families = new { melodic = Families.MelodicNames, drum = Families.DrumNames }, devices = DeviceLists(), phone = Phone.Info(),
         screens = ScreenList(), cams = CameraInfo(), givers = Givers(), air = AirInfo(),
+        people = Cards(), coins = CoinInfo(), gold = GoldInfo(), ranks = Ranks.Tiers.Select((t, i) => new { rank = i + 1, name = t.Name, points = t.Points }),
     };
 
     private object OptionInfo() => new
@@ -566,18 +595,7 @@ internal sealed partial class Show
         });
     }
 
-    // what the phones may do; called from the web server's threads
-    internal Task<object> PhoneState(string mark) => OnShow(() => (object)new
-    {
-        now = _phase is "singing" or "loading" or "result" ? new { title = _now?.Title, artist = _now?.Artist, singer = _now?.Singer } : null,
-        songs = _set.PhoneSongs, count = _queue.Count, points = _giftPoints, theme = _set.Ui["theme"]?.ToString() ?? "neon",
-        // the start of the queue, and this guest's own songs wherever they are
-        queue = _queue.Select((q, i) => (q, n: i + 1, mine: q.Guest == mark)).Where(x => x.n <= 12 || x.mine)
-            .Select(x => new { x.n, title = x.q.Title, singer = x.q.Singer, x.mine, uid = x.mine ? x.q.Uid : 0 }).ToList(),
-    });
-
-    internal Task PhoneGift(string gift, int count, string from, int avatar) => OnShow(() => { Give(gift, count, from, avatar, true); return true; });
-
+    // what the phones may do; called from the web server's threads, more in Show.Coins.cs
     internal async Task<object> PhoneSearch(string q)
     {
         if (!_set.PhoneSongs || _library is not { } lib) return Array.Empty<object>();
@@ -585,14 +603,15 @@ internal sealed partial class Show
         return hits.Select(h => new { code = h.Song.Code, title = h.Song.Title, artist = h.Song.Artist });
     }
 
-    internal Task PhoneBook(string code, string from, int avatar, string mark) => OnShow(() =>
+    internal Task PhoneBook(Caller c, string code) => OnShow(() =>
     {
+        var p = Somebody(c);
         if (!_set.PhoneSongs) throw new UserError("เจ้าของเครื่องปิดการจองเพลงจากมือถือไว้");
-        if (_queue.Any(q => q.Guest == mark && q.Code == code)) throw new UserError("คุณจองเพลงนี้ไว้แล้ว");
+        if (_queue.Any(q => q.Guest == c.Mark && q.Code == code)) throw new UserError("คุณจองเพลงนี้ไว้แล้ว");
         if (_queue.Count(q => q.Phone) >= 100) throw new UserError("คิวจากมือถือเต็มแล้ว รอสักพักแล้วจองใหม่นะ");
-        if (_queue.Count(q => q.Guest == mark) >= 3) throw new UserError("จองได้คนละ 3 เพลง รอให้ร้องก่อนแล้วค่อยจองเพิ่มนะ");
-        var item = Enqueue(code, null, false, true, from, avatar, mark);
-        Toast($"{from} จองเพลง “{item.Title}” จากมือถือ");
+        if (_queue.Count(q => q.Guest == c.Mark) >= 3) throw new UserError("จองได้คนละ 3 เพลง รอให้ร้องก่อนแล้วค่อยจองเพิ่มนะ");
+        var item = Enqueue(code, null, false, p, c.Mark);
+        Toast($"{p.Name} จองเพลง “{item.Title}” จากมือถือ");
         return true;
     });
 

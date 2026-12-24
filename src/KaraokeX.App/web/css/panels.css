@@ -109,7 +109,7 @@ body:has(.sheet:not([hidden]):not(.below)) .bar{right:calc(var(--in-right,0px) +
 body:has(.sheet:not([hidden]):not(.below)) .bar .upnext,body:has(.sheet:not([hidden]):not(.below)) .bar .sep{display:none}
 body:has(.sheet:not([hidden]):not(.below)){--over:calc(var(--bar-h,0px) + 1rem)}
 body:has(.sheet:not([hidden]):not(.below)) .bar .tool{padding:.3rem .5rem}
-body:has(.sheet:not([hidden]):not(.below)) .bar .vol input{width:5.5rem}
+body:has(.sheet:not([hidden]):not(.below)) .bar .vol input{width:3.4rem}
 body:has(.sheet.below:not([hidden])) .bar{display:none}
 .tabs{display:flex;gap:.3rem;flex-wrap:wrap;border-bottom:.1rem solid var(--line);padding-bottom:.5rem}
 .tabs button{display:flex;align-items:center;gap:.4rem;padding:.5rem .8rem;border-radius:.7rem;color:var(--soft);font-weight:500;white-space:nowrap}
@@ -163,10 +163,7 @@ kbd{font:inherit;font-weight:600;background:var(--chip);color:var(--chip-text);b
 .gift:hover img,.gift.pick img{transform:scale(1.12) rotate(-4deg)}
 .gift .name{align-self:end}
 .gift .price{align-self:start;display:flex;align-items:center;gap:.3rem;font-weight:500;color:var(--soft)}
-.gift .price svg,.coins b svg{color:#e3a008}
-.coins{padding-right:.2rem}
-.coins b{background:none;color:inherit;padding:.3rem .2rem .3rem .6rem}
-.coins>b:nth-child(2){padding-left:0;font-size:1.15rem}
+.gift .price svg{color:#e3a008}
 .step.wide{justify-content:space-between}
 .step.wide output{font-size:1.5rem;flex:1}
 .pads{display:flex;flex-wrap:wrap;gap:.4rem}

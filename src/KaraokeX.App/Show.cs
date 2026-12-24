@@ -87,6 +87,11 @@ internal sealed partial class Show : IDisposable
         _set.Repair();
         _memory = Json.Load<Memory>(MemoryPath);
         _memory.Repair();
+        _people = Json.Load<People>(PeoplePath);
+        StartPeople();
+        _gold = Json.Load<GoldRoom>(GoldPath);
+        _gold.Repair();
+        _goldSeen = _gold.After;
         _set.Cameras.RemoveAll(c => IsPhone(c.Id)); // a phone has to scan the new code
         if (_set.PhoneToken.Length < 10) { _set.PhoneToken = PhoneServer.NewToken(); Touch(); }
 
@@ -175,6 +180,10 @@ internal sealed partial class Show : IDisposable
         if (_saveAt > 0 && now >= _saveAt) Save();
         if (now >= _siteAt) AskSite();
         if (now >= _xmanAt) AskXman(false);
+        if (_openUntil > 0 && now >= _openUntil) LockCoins();
+        if (now >= _offerAt) AskOffer(false);
+        if (_goldAt > 0 && now >= _goldAt) CallRoom();
+        if (_goldGifts.Count > 0 && now >= _goldShowAt) ShowGold();
         if (_film is { Ready: false } f && now - f.Since > 30_000) FilmFailed("วีดีโอเปิดไม่ขึ้น ตรวจอินเทอร์เน็ตแล้วลองใหม่นะคะ");
     }
 
@@ -187,6 +196,8 @@ internal sealed partial class Show : IDisposable
         _saveAt = 0;
         if (_dirtySettings) { _dirtySettings = false; Json.Save(SettingsPath, _set); }
         if (_dirtyMemory) { _dirtyMemory = false; _memory.Queue = [.. _queue]; Json.Save(MemoryPath, _memory); }
+        if (_dirtyPeople) { _dirtyPeople = false; Json.Save(PeoplePath, _people); }
+        if (_dirtyGold) { _dirtyGold = false; Json.Save(GoldPath, _gold); }
     }
 
     // ---------------------------------------------------------------- clients
@@ -392,7 +403,10 @@ internal sealed partial class Show : IDisposable
         if (_thread.IsAlive) _thread.Join(2000);
         Engine.Recorder.Stop();
         _dirtyMemory = true;
+        while (_goldGifts.Count > 0) ShowGold(); // paid for, so it counts even when there was no time to show it
+        var closing = CloseRoom();
         Save();
+        try { closing.Wait(1500); } catch (AggregateException) { }
         Engine.Dispose();
         _devices.Dispose();
         _fonts.Dispose();

@@ -27,6 +27,18 @@
 
 <p align="center"><img src="docs/img/phone.jpg" alt="หน้าส่งของขวัญและจองเพลงบนมือถือ" width="280"></p>
 
+## เลเวล แรงก์ โทรฟี่ และเหรียญ
+
+กดปุ่ม **แรงก์** ที่แถบล่าง หรือปุ่ม `R`
+
+- **เลเวล** ขึ้นตามคะแนนร้องเพลง
+- **แรงก์** มี 10 ระดับ ขึ้นตามของขวัญที่ได้รับ ยิ่งสูงกรอบรูปยิ่งเท่
+- **โทรฟี่** 80 ภารกิจ มีภารกิจลับด้วย
+- **เหรียญเงิน** เป็นเหรียญเล่นกันในปาร์ตี้ เจ้าของเครื่องเป็นคนเติม ตั้งรหัสล็อกการเติมได้ แขกสแกน QR แล้วส่งของขวัญให้กันจากมือถือ ซื้อไม่ได้ และแลกเป็นเหรียญทองหรือเงินไม่ได้
+- **เหรียญทอง** เป็นเหรียญเติมเงินจริง ซื้อ ส่ง และแลกคืนที่เว็บ XMAN Studio ด้วยบัญชีของแต่ละคน โปรแกรมแค่แสดงของขวัญที่ส่งมา เมนูนี้จะขึ้นเมื่อเว็บเปิดให้ใช้ และเจ้าของเครื่องต้องเปิดเอง
+
+**ลืมรหัสเจ้าของเครื่อง** ปิดโปรแกรม สร้างไฟล์ชื่อ `reset-pin.txt` ในโฟลเดอร์ข้อมูลของโปรแกรม แล้วเปิดใหม่
+
 ## กล้องและหลายจอ
 
 กดปุ่ม **กล้อง · จอ · ไลฟ์** ที่แถบล่าง หรือปุ่ม `L`
@@ -92,7 +104,7 @@
 
 1 บัญชีใช้ได้ทีละ 1 เครื่อง ย้ายเครื่องได้
 
-**ความเป็นส่วนตัว:** เพลงและเสียงร้องอยู่ในเครื่องเท่านั้น ภาพจากกล้องอยู่ในบ้านเท่านั้น มือถือส่งภาพตรงมาที่คอมพิวเตอร์ผ่าน Wi‑Fi เดียวกัน การตัดฉากหลังทำในเครื่อง ไม่บันทึกภาพและไม่ส่งออกอินเทอร์เน็ต โปรแกรมติดต่อเว็บ XMAN Studio ตอนตรวจเวอร์ชันใหม่และโหลดข่าว (ปิดได้ทั้งคู่) กับตอนใช้ไลเซนส์และเปิดเพลงจาก XMAN ซึ่งส่งคีย์ รหัสเครื่องที่แปลงแล้ว และเลขเวอร์ชัน วีดีโอบางเพลงเล่นผ่านตัวเล่นของ YouTube ซึ่งเป็นไปตามนโยบายของ YouTube
+**ความเป็นส่วนตัว:** เพลงและเสียงร้องอยู่ในเครื่องเท่านั้น ภาพจากกล้องอยู่ในบ้านเท่านั้น มือถือส่งภาพตรงมาที่คอมพิวเตอร์ผ่าน Wi‑Fi เดียวกัน การตัดฉากหลังทำในเครื่อง ไม่บันทึกภาพและไม่ส่งออกอินเทอร์เน็ต โปรแกรมติดต่อเว็บ XMAN Studio ตอนตรวจเวอร์ชันใหม่และโหลดข่าว (ปิดได้ทั้งคู่) กับตอนใช้ไลเซนส์และเปิดเพลงจาก XMAN ซึ่งส่งคีย์ รหัสเครื่องที่แปลงแล้ว และเลขเวอร์ชัน ถ้าเปิดรับเหรียญทอง ชื่อคนในปาร์ตี้กับชื่อเพลงที่กำลังร้องจะส่งไปที่เว็บด้วยจนกว่าจะปิด วีดีโอบางเพลงเล่นผ่านตัวเล่นของ YouTube ซึ่งเป็นไปตามนโยบายของ YouTube
 
 ## Build จากโค้ด
 
@@ -114,7 +126,7 @@ powershell -ExecutionPolicy Bypass -File tools/release.ps1 -Build 20261223.1
 
 ## English
 
-KaraokeX is a free karaoke player for Windows 10/11 (64-bit). It plays the karaoke files you already have (EMK, NCN, KAR/MIDI, zip), with a built-in synthesizer and its own General MIDI SoundFont, clear Thai lyrics, a 3D band that plays the real notes, guitar chords and tabs, microphone effects, pitch-based scoring, and gifts and song requests from phones. Phones and USB cameras can put the singer on the stage with the background cut out, blurred or replaced, and every connected screen can show something different. **No songs are included**; use files you have the right to use. A free licence (share + XMAN account) adds streamed Metal-X video karaoke and one-click updates. The interface is in Thai. Free to use and share, not to be sold or rebranded: see [LICENSE.txt](LICENSE.txt).
+KaraokeX is a free karaoke player for Windows 10/11 (64-bit). It plays the karaoke files you already have (EMK, NCN, KAR/MIDI, zip), with a built-in synthesizer and its own General MIDI SoundFont, clear Thai lyrics, a 3D band that plays the real notes, guitar chords and tabs, microphone effects, pitch-based scoring, and gifts and song requests from phones. Phones and USB cameras can put the singer on the stage with the background cut out, blurred or replaced, and every connected screen can show something different. Singers gain levels by their scores and ranks by the gifts they get, with ten picture frames, 80 trophies and party coins that the host hands out. Gold coins, bought and paid out on the XMAN Studio site, stay hidden until the site offers them. **No songs are included**; use files you have the right to use. A free licence (share + XMAN account) adds streamed Metal-X video karaoke and one-click updates. The interface is in Thai. Free to use and share, not to be sold or rebranded: see [LICENSE.txt](LICENSE.txt).
 
 ## สัญญาอนุญาตและเครดิต
 
