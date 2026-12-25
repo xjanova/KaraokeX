@@ -78,6 +78,7 @@ internal sealed class AudioEngine : IDisposable
     private int _calmSeconds = 60;              // quiet time before the buffer gets shorter again
     private double _sungAt;                     // when the first sample of the last piece was sung
     private int _lastPiece;
+    private long _startedAt;
     public string OutputState { get; private set; } = "starting";
     public string OutputDeviceId { get; private set; } = "";
     private volatile float _peak;
@@ -100,7 +101,7 @@ internal sealed class AudioEngine : IDisposable
     /// <summary>Now, in the 100-nanosecond units Windows audio uses.</summary>
     public static long Now() => (long)(Stopwatch.GetTimestamp() * (10_000_000.0 / Stopwatch.Frequency));
 
-    public void Start() { _music.Start(); _output.Start(); Mic.Start(); }
+    public void Start() { _startedAt = Now(); _music.Start(); _output.Start(); Mic.Start(); }
 
     // ---------------------------------------------------------------- control (any thread)
 
@@ -335,6 +336,8 @@ internal sealed class AudioEngine : IDisposable
             if (Now() - checkedAt > 100_000_000)
             {
                 // a few dropouts in ten seconds: keep more ready. Every bit of it delays the voice, so it goes back after a quiet time
+                // while the program starts and reads its library the PC is busy; that says nothing about singing
+                if (Now() - _startedAt < 200_000_000) late = 0;
                 if (late > 1 && Period < 480)
                 {
                     _calmSeconds = Math.Min(1920, _calmSeconds * 2);
