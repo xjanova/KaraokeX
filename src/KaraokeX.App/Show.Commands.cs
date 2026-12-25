@@ -81,6 +81,12 @@ internal sealed partial class Show
         ["skipIntro"] = (_, _) => { if (_phase == "singing" && _song is { } s && s.FirstVocal > 6) Seek(s.FirstVocal - 4); return null; },
         ["key"] = (_, a) => { SetKey(a.Has("v") ? a.Int("v", 0) : _key + a.Int("d", 0)); return null; },
         ["tempo"] = (_, a) => { SetTempo(a.Has("v") ? a.Float("v", 1) : _tempo + a.Float("d", 0)); return null; },
+        ["guide"] = (_, a) =>
+        {
+            _set.Guide = MathF.Round(Math.Clamp(a.Has("v") ? a.Float("v", 0) : _set.Guide + a.Float("d", 0), 0, 1.5f), 2);
+            ApplySettings(); Touch(); SendState();
+            return null;
+        },
         ["wait"] = (_, _) => { _nextAt = 0; return null; },
         ["volume"] = (_, a) =>
         {
@@ -473,7 +479,7 @@ internal sealed partial class Show
 
     // ---------------------------------------------------------------- microphone
 
-    private object MicInfo() => new { on = _set.MicOn, preset = _set.MicPreset, value = _set.Mic, floor = _set.MicFloor, monitor = _set.MicToSpeakers, state = _micState };
+    private object MicInfo() => new { on = _set.MicOn, preset = _set.MicPreset, value = _set.Mic, floor = _set.MicFloor, monitor = _set.MicToSpeakers, state = _micState, delay = (int)MathF.Round(Engine.VoiceDelay) };
 
     private static MicSettings Clean(MicSettings m)
     {
