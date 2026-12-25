@@ -8,12 +8,12 @@ const adders = big => [button('เพิ่มโฟลเดอร์เพล�
 
 // ---------------------------------------------------------------- no songs yet
 let found = null
-const near = h('div.near')
+const near = h('div.near'), nearSetup = h('div.near')
+const look = () => { if (!found) { found = []; ask('library.find').then(f => { found = f; showFound() }, () => {}) } showFound() }
 
 export function welcome() {
   const lost = S.library.folders?.some(f => f.missing)
-  if (!found) { found = []; ask('library.find').then(f => { found = f; showFound() }, () => {}) }
-  showFound()
+  look()
   return h('div.welcome',
     h('h2', lost ? 'หาโฟลเดอร์เพลงไม่เจอ' : 'เพิ่มเพลงก่อน แล้วเริ่มร้องได้เลย'),
     lost && h('p', 'ตรวจว่าต่อไดรฟ์ไว้แล้ว จากนั้นกดตรวจอีกครั้ง'), lost && button('ตรวจอีกครั้ง', 'repeat', () => tell('library.refresh'), 'main'),
@@ -22,8 +22,21 @@ export function welcome() {
     h('div.wraprow', button('ลองเพลงตัวอย่าง', 'play', () => tell('demo'))),
     h('small.muted', 'โปรแกรมไม่มีเพลงแถมมาให้ ใช้กับไฟล์เพลงที่คุณมีสิทธิ์ใช้'))
 }
+/** For the first set-up: what is there already, and every way to add more. */
+export function sources() {
+  look()
+  const l = S.library, there = (l.folders ?? []).filter(f => f.count > 0 || f.missing)
+  return [
+    l.opening ? h('div.setline', h('div.spinner'), h('p', l.message || 'กำลังเปิดคลังเพลง')) : l.count > 0 && h('div.setline.good', icon('check'), h('p', h('b.num', count(l.count)), ' เพลงพร้อมร้องแล้ว เพิ่มอีกได้')),
+    there.length > 0 && h('div.folders', there.slice(0, 5).map(f => h('div.folder.card', { class: f.missing ? 'missing' : '' }, icon(f.own ? 'save' : 'folder'), h('span.grow.path', f.own ? 'เพลงที่นำเข้า' : f.path), h('span.num', f.missing ? 'ไม่พบไดรฟ์' : `${count(f.count)} เพลง`)))),
+    nearSetup, h('div.wraprow', adders(true)),
+    h('p.muted', 'หรือลากไฟล์ โฟลเดอร์ หรือไฟล์ zip มาวางบนหน้าต่างนี้ได้เลย'), kinds(),
+    h('p.muted', 'โฟลเดอร์ที่เพิ่มจะใช้ไฟล์จากที่เดิม ไม่แก้ไขและไม่ย้าย โปรแกรมไม่มีเพลงแถมมาให้ ใช้กับไฟล์ที่คุณมีสิทธิ์ใช้'),
+  ]
+}
 function showFound() {
-  fill(near, found?.length ? [h('p', 'พบคลังเพลงคาราโอเกะในเครื่องนี้'), found.slice(0, 4).map(path => h('div.folder.card', icon('folder'), h('span.grow.path', path), button('ใช้คลังนี้', 'check', () => tell('library.use', { path }), 'main small')))] : null)
+  const left = (found ?? []).filter(p => !S.library.folders?.some(f => f.path === p))
+  for (const e of [near, nearSetup]) fill(e, left.length ? [h('p', 'พบคลังเพลงคาราโอเกะในเครื่องนี้'), left.slice(0, 4).map(path => h('div.folder.card', icon('folder'), h('span.grow.path', path), button('ใช้คลังนี้', 'check', () => tell('library.use', { path }), 'main small')))] : null)
 }
 
 // ---------------------------------------------------------------- the page in the settings

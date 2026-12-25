@@ -17,6 +17,7 @@ function go(v) {
   fill(body, h('div.spinner'))
   pages[v]().then(e => { if (tab === v) fill(body, e) }).catch(e => { if (tab === v) fill(body, h('div.empty', icon('info'), h('p', e.message))) })
 }
+export const show = v => { tab = v; sheet.name() === 'sound' ? go(v) : sheet.open('sound') }
 const load = async () => info = await ask('sound')
 
 // ---------------------------------------------------------------- microphone

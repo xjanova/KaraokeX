@@ -83,7 +83,9 @@ internal sealed partial class Show : IDisposable
         _commands = Commands();
         _onNote = NoteJudged;
         Directory.CreateDirectory(UserFolder);
+        var known = File.Exists(SettingsPath);
         _set = Json.Load<Settings>(SettingsPath);
+        _set.Welcomed ??= known;
         _set.Repair();
         _memory = Json.Load<Memory>(MemoryPath);
         _memory.Repair();

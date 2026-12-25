@@ -1,5 +1,5 @@
 // Finding songs and lining them up. The same parts serve the start page and the drawer beside the stage.
-import { S, h, fill, icon, button, iconButton, choose, avatar, avatars, face, on, ask, tell, toast, dialog, confirm, count, time, setUi, ui, mayChange, leave } from './core.js'
+import { S, h, fill, icon, button, iconButton, choose, avatar, avatars, face, on, ask, tell, toast, dialog, confirm, count, time, setUi, ui, mayChange, leave, emit } from './core.js'
 import * as xman from './xman.js'
 import { welcome } from './library.js'
 
@@ -224,7 +224,7 @@ const swatches = h('div.swatches', { role: 'group', 'aria-label': 'ธีม' },
 export function theme() { for (const b of swatches.children) b.classList.toggle('on', b.classList.contains(ui('theme'))) }
 xman.onchange(() => { if (filter !== 'xman' && (box.value || filter !== 'all' || !S.library.ready)) return; const top = list.scrollTop; find(); list.scrollTop = top })
 const left = h('div.left'), right = h('div.right', xman.newsBox(true))
-export const home = h('div.home', h('header', h('div.logo', h('b', 'Karaoke'), h('i', 'X')), h('div.grow'), libraryLine, swatches), h('div.cols', left, right))
+export const home = h('div.home', h('header', h('div.logo', h('b', 'Karaoke'), h('i', 'X')), h('div.grow'), libraryLine, button('สอนใช้งาน', 'help', () => emit('tour.open'), 'small', { title: 'KaraokeX ทำอะไรได้บ้าง (F1)' }), swatches), h('div.cols', left, right))
 export const drawer = h('div.songdrawer')
 
 /** Puts the finder on the start page or into the drawer, wherever it is needed. */

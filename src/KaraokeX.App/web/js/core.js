@@ -38,6 +38,10 @@ export const low = () => withBand() || S.face
 export function setUi(set) { Object.assign(S.ui, set); emit('ui-changed', set); tell('ui', { set }) }
 
 // kept here, so that everybody who listens sees the new state already
+on('library', m => { S.library = m.library })
+on('devices', m => { S.devices = m.devices })
+on('singers', m => { S.singers = m.singers })
+on('phone', m => { S.phone = onAir ? {} : m.phone })
 on('screens', m => { S.screens = m.screens; S.own = S.screens.find(s => s.id === screenId)?.ui ?? {} })
 on('cams', m => { S.cams = m.cams })
 on('air', m => { S.air = m.air })
@@ -91,7 +95,7 @@ const I = {
   camera: '<rect x="2.500" y="6" width="13" height="12" rx="2.500"/><path d="M15.500 10.500 21.500 7v10l-6-3.500z"/>', live: '<circle class="f" cx="12" cy="12" r="2.800"/><path d="M7.800 16.200a6 6 0 0 1 0-8.400M16.200 7.800a6 6 0 0 1 0 8.400M4.900 19.100a10 10 0 0 1 0-14.200M19.100 4.900a10 10 0 0 1 0 14.200"/>', eye: '<path d="M2.500 12C5 7.500 8.200 5.500 12 5.500s7 2 9.500 6.500c-2.500 4.500-5.700 6.500-9.500 6.500S5 16.500 2.500 12z"/><circle cx="12" cy="12" r="3"/>',
   coin: '<circle cx="12" cy="12" r="8.500"/><path d="M14.800 9.300c-.6-1-1.600-1.400-2.800-1.400-1.600 0-2.800.8-2.800 2 0 3 5.700 1.200 5.700 4.200 0 1.300-1.300 2-2.900 2-1.400 0-2.500-.5-3-1.600M12 6v12"/>', skip: '<path class="f" d="M3.500 6v12l8-6zM12 6v12l8-6z"/>', bolt: '<path class="f" d="M13.500 2.500 5 13.500h5.500L9.500 21.500 19 10h-6z"/>', info: '<circle cx="12" cy="12" r="8.500"/><path d="M12 11v5.500M12 7.500h.1"/>',
   chord: '<path d="M5 5v15M9.700 5v15M14.300 5v15M19 5v15M5 9.500h14M5 14.500h14"/><path d="M4 4h16" stroke-width="3.500"/><g class="f"><circle cx="9.700" cy="12" r="1.900"/><circle cx="14.300" cy="7.300" r="1.900"/><circle cx="19" cy="17" r="1.900"/></g>', tab: '<path d="M2.500 6.500h19M2.500 12h4M12 12h9.500M2.500 17.500h10M18 17.500h3.500"/><path d="M8 10.500l1.500-1v5M13.800 16.500c.3-1.500 2.700-1.300 2.500.2-.1 1-2.500 1.700-2.500 2.800h2.600"/>',
-  band: '<circle cx="7" cy="6" r="2.500"/><circle cx="17" cy="6" r="2.500"/><path d="M3 20c0-6 1.500-9 4-9s4 3 4 9M13 20c0-6 1.500-9 4-9s4 3 4 9"/>', back: '<path d="M15 5l-7 7 7 7"/>', star: '<path class="f" d="M12 2.500l2.900 6.300 6.900.8-5.100 4.700 1.400 6.800L12 17.700l-6.100 3.400 1.400-6.800L2.200 9.600l6.900-.8z"/>', home: '<path d="M3.500 11.500 12 4l8.500 7.500M6 10v10h12V10"/>',
+  band: '<circle cx="7" cy="6" r="2.500"/><circle cx="17" cy="6" r="2.500"/><path d="M3 20c0-6 1.500-9 4-9s4 3 4 9M13 20c0-6 1.500-9 4-9s4 3 4 9"/>', back: '<path d="M15 5l-7 7 7 7"/>', star: '<path class="f" d="M12 2.500l2.900 6.300 6.900.8-5.100 4.700 1.400 6.800L12 17.700l-6.100 3.400 1.400-6.800L2.200 9.600l6.900-.8z"/>', help: '<circle cx="12" cy="12" r="8.500"/><path d="M9.300 9.500c.2-1.600 1.300-2.400 2.800-2.400 1.600 0 2.700.9 2.700 2.300 0 2-2.700 2.200-2.700 4.200M12.100 16.800h.1"/>', home: '<path d="M3.500 11.500 12 4l8.500 7.500M6 10v10h12V10"/>',
 }
 export function icon(name) { const t = document.createElement('template'); t.innerHTML = `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${I[name] ?? ''}</svg>`; return t.content.firstChild }
 

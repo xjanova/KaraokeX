@@ -34,6 +34,13 @@ export function find() {
   box.list = list
   listen()
 }
+/** The same list inside another page. Returns what ends the listening. */
+export function inline(list) {
+  const here = box = { list, get isConnected() { return list.isConnected }, close: () => fill(list, h('div.empty', icon('micoff'), h('p', 'หยุดฟังแล้ว'), button('ฟังอีกครั้ง', 'repeat', listen))) }
+  fill(list, h('div.spinner'))
+  listen()
+  return () => { if (box !== here) return; rows = new Map(); box = null; tell('mic.find', { on: false }) }
+}
 async function listen() {
   const here = box
   let all
@@ -74,7 +81,7 @@ let told = ''
 export function check(m = S.state) {
   for (const x of lines) { const e = x.deref(); e ? e.draw(m.mic) : lines.delete(x) }
   if (m.mic?.state === 'on') told = ''
-  if (!main || m.mic?.state !== 'silent' || told === m.mic.name) return
+  if (!main || m.mic?.state !== 'silent' || told === m.mic.name || document.querySelector('.setup')) return // the set-up shows it on its own page
   told = m.mic.name
   if (!box) toast(`${trouble(m.mic)} กดปุ่มไมค์ด้านล่างเพื่อหาไมค์ที่มีเสียง`, 'error')
 }
