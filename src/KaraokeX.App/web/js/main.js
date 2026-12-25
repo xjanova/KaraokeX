@@ -23,6 +23,8 @@ import * as wall from './wall.js'
 import * as cheer from './cheer.js'
 import './honours.js'
 import './live.js'
+import * as setup from './setup.js'
+import './tour.js'
 
 const root = document.getElementById('app')
 addEventListener('error', e => report('error', e.error ?? e.message))
@@ -104,11 +106,10 @@ on('seek', m => { clock.jump(m.t); stage.jumped(m.t); band?.jumped(m.t) })
 on('song', m => { S.song = m; clock.jump(0); stage.load(m); band?.load(m); bar.state() })
 on('result', m => { S.result = m; S.ranking = m.top; if (phase === 'result') view() })
 on('queue', m => { S.queue = m.queue; bar.queue(); songs.queue(); audienceView(); wall.draw() })
-on('library', m => { S.library = m.library; songs.library() })
+on('library', () => songs.library())
 on('pads', m => { S.pads = m.pads })
-on('phone', m => { S.phone = onAir ? {} : m.phone; audienceView(); wall.draw() })
-on('singers', m => { S.singers = m.singers; songs.singers() })
-on('devices', m => { S.devices = m.devices })
+on('phone', () => { audienceView(); wall.draw() })
+on('singers', () => songs.singers())
 on('ui', m => { S.ui = m.ui; applied(m.ui) })
 on('ui-changed', set => applied(set))
 on('screens', () => applied())
@@ -157,6 +158,7 @@ const typing = e => e.target.closest?.('input:not([type=range]),select,[role=dia
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { const d = document.querySelector('#layer>.shade:last-child'); if (d) d.close(); else if (sheet.name()) sheet.close(); else if (S.state.full && phase === 'singing') tell('fullscreen', { on: false }); return }
   if (!main) return
+  if (e.key === 'F1') { e.preventDefault(); emit('tour.open'); return }
   if (e.key === 'F11') { e.preventDefault(); tell('fullscreen'); return }
   if (typing(e) || e.ctrlKey || e.altKey || e.metaKey) return
   const s = S.state, song = s.phase === 'singing' || s.phase === 'listening'
@@ -217,7 +219,7 @@ async function start() {
   phase = ''
   view()
   showNews()
-  if (main) { songs.find(); about.remind(); mic.check() }
+  if (main) { songs.find(); if (m.welcome) setup.open(); about.remind(); mic.check() }
   resize()
   if (onAir) { document.documentElement.toggleAttribute('data-air', true); (await import('./air.js')).ready() }
   window.kx = { S, clock, stage, sheet, settings, tell, ask, fx }

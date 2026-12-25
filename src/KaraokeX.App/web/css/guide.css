@@ -1,0 +1,79 @@
+/* The first set-up and the tour through the program. */
+.setup{background:radial-gradient(circle at 50% 40%,#0005,#000b);padding:2.4rem}
+.setbox{position:relative;display:grid;grid-template-columns:17rem 1fr;width:min(76rem,100%);height:min(50rem,100%);overflow:hidden;color:var(--text);animation:rise .4s cubic-bezier(.2,1.1,.4,1)}
+[data-theme=neon] .setbox,[data-theme=band] .setbox{background:var(--menu)}
+[data-theme=sea] .setbox{background:#fff}
+.setbox aside{display:flex;flex-direction:column;gap:1.8rem;padding:1.8rem 1.1rem;border-right:.1rem solid var(--line)}
+.setbox aside .logo{padding-left:.6rem}
+.setrail{list-style:none;margin:0;padding:0;display:grid;gap:.3rem}
+.setrail button{display:flex;align-items:center;gap:.8rem;width:100%;padding:.45rem .6rem;border-radius:.9rem;text-align:left;color:var(--soft);transition:background .2s}
+.setrail button:hover{background:var(--hover)}
+.setrail i{width:2.3rem;height:2.3rem;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--track);color:var(--text);transition:background .25s,transform .25s}
+.setrail .on{color:var(--text);font-weight:600;background:var(--hover)}
+.setrail .on i{background:var(--main-flat);color:var(--on-main);transform:scale(1.12)}
+.setrail .done i{background:#23a566;color:#fff}
+.setmain{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0}
+.setclose{position:absolute;right:.8rem;top:.8rem;z-index:1}
+.setbody{flex:1;min-height:0;overflow:auto;padding:1.8rem 2rem 1rem}
+.setbody>header{padding-right:3rem;margin-bottom:1.3rem}
+.setbody>header h2{font-size:2.1rem;line-height:1.35}
+.setbody>header p{font-size:1.08rem}
+.setpage{display:flex;flex-direction:column;gap:.8rem;animation:setin .35s cubic-bezier(.2,.9,.3,1)}
+.setpage.still{animation:none}
+@keyframes setin{from{opacity:0;transform:translateX(2rem)}}
+.setpage .inputs{margin:0}
+.setpage .near{width:100%}
+.setpage .kinds{justify-content:flex-start}
+.setpage .using{display:flex;align-items:center;gap:.3rem;white-space:nowrap}
+.setpage .presets .btn{min-height:2.5rem}
+.setfoot{display:flex;align-items:center;gap:.8rem;padding:1rem 2rem 1.3rem;border-top:.1rem solid var(--line)}
+.setcards{display:grid;grid-template-columns:repeat(3,1fr);gap:.8rem}
+.setcard{position:relative;display:grid;justify-items:start;align-content:start;gap:.25rem;padding:1.1rem;text-align:left;color:var(--text);animation:rise .4s calc(var(--i)*55ms) both;transition:transform .15s}
+.setcard:hover{transform:translateY(-.2rem)}
+.setcard>svg.i{font-size:2rem;color:var(--main-flat);margin-bottom:.35rem}
+.setcard b{font-size:1.15rem}
+.setcard small{line-height:1.35}
+.donemark{position:absolute;right:.8rem;top:.8rem;width:1.7rem;height:1.7rem;border-radius:50%;display:grid;place-items:center;background:#23a566;color:#fff;font-size:.8rem}
+.setline{display:flex;align-items:center;gap:.8rem;min-height:2.9rem}
+.setline .spinner{margin:0;width:1.7rem;height:1.7rem;flex:none}
+.setline>svg.i{font-size:1.4rem;color:var(--main-flat)}
+.setline.good>svg.i,.setsum.good>svg.i{color:#23a566}
+.setpeople{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.setpeople .btn{min-height:3.4rem}
+.setsum{display:flex;align-items:center;gap:.9rem;padding:.7rem 1rem;text-align:left;color:var(--text);animation:rise .35s calc(var(--i)*50ms) both}
+.setsum b{width:9rem;flex:none}
+.setsum>svg.i{font-size:1.3rem}
+.setsum.bad>svg.i{color:#e08600}
+
+.welcome .folder{color:var(--text)}
+
+.tour{position:absolute;inset:0;overflow:hidden}
+.tour.blank{background:#000a}
+.tour.blank .spot{display:none}
+.spot{position:absolute;border-radius:1rem;box-shadow:0 0 0 200vmax #000a,0 0 0 .22rem var(--main-flat),0 0 2rem .3rem var(--main-flat);transition:left .3s,top .3s,width .3s,height .3s}
+.tourcard{position:absolute;left:0;top:0;width:min(27rem,92vw);padding:1rem 1.2rem;display:flex;flex-direction:column;gap:.7rem;color:var(--text);transition:transform .3s cubic-bezier(.2,.9,.3,1);animation:fade .3s}
+.tourcard:focus-visible{outline:none}
+[data-theme=neon] .tourcard,[data-theme=band] .tourcard{background:var(--menu)}
+[data-theme=fair] .tourcard{padding:.1rem .3rem}
+.tourcard header{display:flex;align-items:center;gap:.7rem}
+.tourcard p{font-size:1.05rem;line-height:1.55}
+.tourcard .gauge{height:.35rem;flex:none}
+.tourcard .gauge i{transition:width .3s}
+.tourcard.wait>:not(header){opacity:.5}
+body[data-tour] .pausemark{display:none}
+body[data-tour] .stage.paused .words{opacity:1}
+.tipline{display:flex;align-items:center;gap:.6rem;padding:.5rem .8rem;flex:none;flex-wrap:wrap;animation:drop .3s}
+.tipline>svg.i{color:var(--main-flat)}
+.tipline .grow{min-width:12rem}
+
+@media (orientation:portrait),(max-width:1000px){
+ .setup{padding:1rem}
+ .setbox{grid-template-columns:1fr;grid-template-rows:auto 1fr;height:100%}
+ .setbox aside{padding:1rem;border-right:0;border-bottom:.1rem solid var(--line);gap:.6rem}
+ .setrail{display:flex;justify-content:space-between}
+ .setrail span{display:none}
+ .setrail button{padding:.3rem}
+ .setcards{grid-template-columns:repeat(2,1fr)}
+ .setbody,.setfoot{padding-inline:1.2rem}
+}
+@media (prefers-reduced-motion:reduce){.setbox,.setpage,.setcard,.setsum,.tourcard,.tipline{animation:none}.spot,.tourcard{transition:none}}

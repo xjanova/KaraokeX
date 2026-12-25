@@ -14,6 +14,7 @@ internal sealed partial class Show
     private Dictionary<string, Func<IClient, Args, object?>> Commands() => new()
     {
         ["init"] = (_, _) => Init(),
+        ["welcomed"] = (_, _) => { _set.Welcomed = true; Touch(); return null; },
 
         // songs
         ["search"] = (_, a) => Search(a),
@@ -356,7 +357,7 @@ internal sealed partial class Show
 
     private object Init() => new
     {
-        version = About.Version, build = About.Build, license = LicenseInfo(), xman = XmanInfo(), update = UpdateState(), library = LibraryInfo(), state = StateMessage(), song = _songMessage, result = _phase is "result" or "listening" ? _result : null,
+        version = About.Version, build = About.Build, welcome = _set.Welcomed != true, license = LicenseInfo(), xman = XmanInfo(), update = UpdateState(), library = LibraryInfo(), state = StateMessage(), song = _songMessage, result = _phase is "result" or "listening" ? _result : null,
         queue = _queue, ui = _set.Ui, options = OptionInfo(), singers = Singers(), pads = PadList(), ranking = Ranking(_memory.Tonight(5), null), favourites = _memory.Favourites,
         gifts = Gifts.Select(g => new { id = g.Id, name = g.Name, price = g.Price }),
         presets = MicSettings.Presets.Select(p => new { id = p.Id, name = p.Name }),

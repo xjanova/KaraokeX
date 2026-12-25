@@ -1,5 +1,5 @@
 // Look, singing, devices, library, phones.
-import { S, h, fill, icon, button, dial, toggle, choose, segments, on, ask, tell, toast, count, ui, setUi } from './core.js'
+import { S, h, fill, icon, button, dial, toggle, choose, segments, on, ask, tell, toast, count, ui, setUi, emit } from './core.js'
 import * as sheet from './sheet.js'
 import * as stage from './stage.js'
 import { phonePanel } from './gifts.js'
@@ -56,8 +56,8 @@ const pages = {
   library: () => [library.page(),
     option('checkLibrary', 'ตรวจไฟล์เพลงให้เบื้องหลัง', 'หาเพลงที่เสียและเพลงที่มีทำนองนำ หยุดเองตอนร้องเพลง'), scan && h('p.muted', scan.done >= scan.all ? `ตรวจครบแล้ว พบไฟล์เสีย ${count(scan.bad)} เพลง` : `ตรวจแล้ว ${count(scan.done)} จาก ${count(scan.all)} เพลง`), scan && scan.done < scan.all && h('div.gauge', h('i', { style: { width: scan.done / scan.all * 100 + '%' } }))],
   phone: () => [phonePanel(true), option('phoneSongs', 'ให้จองเพลงจากมือถือได้')],
-  keys: () => [h('div.keys', [['Space', 'พัก / เล่นต่อ'], ['N', 'เพลงต่อไป'], ['Enter', 'ข้ามช่วงดนตรี หรือดูคะแนนเมื่อร้องจบ'], ['/', 'ค้นหาเพลง'], ['G', 'ส่งของขวัญ'], ['R', 'แรงก์ โทรฟี่ และเหรียญ'], ['M', 'เปิด / ปิดไมค์'], ['S', 'ห้องเสียง'], ['L', 'กล้องและจอ'], ['C', 'แสดง / ซ่อนคอร์ด'], ['T', 'แสดง / ซ่อนแท็บกีตาร์'], ['+  −', 'เพิ่ม / ลดคีย์'], ['[  ]', 'ช้าลง / เร็วขึ้น'], ['←  →', 'ถอย / ข้าม 5 วินาที'], ['↑  ↓', 'เสียงดนตรีดังขึ้น / เบาลง'], ['1 – 8', 'เสียงประกอบ ปรบมือ เฮ แตร'], ['F11', 'เต็มจอ'], ['Esc', 'ปิดหน้าต่างที่เปิดอยู่']].map(([k, t]) => [h('kbd', k), h('span', t)]))],
-  about: () => [about.page(), option('checkUpdates', 'ตรวจหาเวอร์ชันใหม่ให้เอง', 'ถามเว็บ XMAN Studio เงียบ ๆ ตอนไม่ได้ร้องเพลง'), option('news', 'แสดงข่าวและเพลงใหม่จาก XMAN Studio', 'โหลดมาเก็บไว้ในเครื่อง ชั่วโมงละครั้งตอนไม่ได้ร้องเพลง')],
+  keys: () => [h('div.keys', [['Space', 'พัก / เล่นต่อ'], ['N', 'เพลงต่อไป'], ['Enter', 'ข้ามช่วงดนตรี หรือดูคะแนนเมื่อร้องจบ'], ['/', 'ค้นหาเพลง'], ['G', 'ส่งของขวัญ'], ['R', 'แรงก์ โทรฟี่ และเหรียญ'], ['M', 'เปิด / ปิดไมค์'], ['S', 'ห้องเสียง'], ['L', 'กล้องและจอ'], ['C', 'แสดง / ซ่อนคอร์ด'], ['T', 'แสดง / ซ่อนแท็บกีตาร์'], ['+  −', 'เพิ่ม / ลดคีย์'], ['[  ]', 'ช้าลง / เร็วขึ้น'], ['←  →', 'ถอย / ข้าม 5 วินาที'], ['↑  ↓', 'เสียงดนตรีดังขึ้น / เบาลง'], ['1 – 8', 'เสียงประกอบ ปรบมือ เฮ แตร'], ['F1', 'สอนการใช้งาน'], ['F11', 'เต็มจอ'], ['Esc', 'ปิดหน้าต่างที่เปิดอยู่']].map(([k, t]) => [h('kbd', k), h('span', t)]))],
+  about: () => [h('h3', 'เริ่มต้นใช้งาน'), h('div.wraprow', button('สอนการใช้งาน', 'help', () => emit('tour.open')), button('ตั้งค่าทีละขั้น', 'sliders', () => emit('setup.open'))), look('tips', 'แนะนำเมื่อเปิดหน้าใหม่ครั้งแรก', 'แถบเล็ก ๆ ถามว่าจะดูวิธีใช้หน้านั้นไหม'), about.page(), option('checkUpdates', 'ตรวจหาเวอร์ชันใหม่ให้เอง', 'ถามเว็บ XMAN Studio เงียบ ๆ ตอนไม่ได้ร้องเพลง'), option('news', 'แสดงข่าวและเพลงใหม่จาก XMAN Studio', 'โหลดมาเก็บไว้ในเครื่อง ชั่วโมงละครั้งตอนไม่ได้ร้องเพลง')],
 }
 on('scan', m => { scan = m; if (sheet.name() === 'settings' && tab === 'library') go('library') })
 on('phone', () => { if (sheet.name() === 'settings' && tab === 'phone') go('phone') })
