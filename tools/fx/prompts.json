@@ -1,0 +1,20 @@
+{
+  "made": "ElevenLabs sound effects v3, 2026-12-25, prompt influence 30%, 4 takes each, WAV 48 kHz",
+  "sounds": {
+    "applause": { "take": 3, "seconds": 5, "fade": 0.5, "prompt": "Large happy concert hall audience applauding warmly, many real hands clapping, starts at once, full and dense, then dies down naturally, no music, no speech" },
+    "cheer": { "take": 4, "seconds": 5, "fade": 0.5, "prompt": "Excited concert crowd cheering loudly, whooping, whistling and clapping after an amazing performance, big happy audience, starts at once, fades out naturally, no music, no words" },
+    "drumroll": { "take": 4, "seconds": 3, "prompt": "Real snare drum roll building tension on a stage, getting louder, ending with one bright crash cymbal hit and bass drum, clean studio recording" },
+    "fanfare": { "take": 1, "seconds": 4, "prompt": "Triumphant victory fanfare played by real orchestral brass, trumpets and trombones, short bright winning melody with timpani and cymbal, game show winner, ends cleanly" },
+    "rocket": { "take": 3, "seconds": 4, "prompt": "Firework rocket launching: ignition, powerful whoosh rising up into the sky, then one huge deep explosion with sparkling crackle, cinematic" },
+    "firework": { "take": 1, "seconds": 5, "fade": 0.4, "prompt": "Three big colourful fireworks at a festival: whistle rising, deep booming bursts one after another, glittering crackles fading away, no voices" },
+    "elephant": { "take": 2, "seconds": 3, "prompt": "A real Asian elephant trumpeting loudly and proudly once, close and clear, followed by one heavy foot stomp" },
+    "boat": { "take": 2, "seconds": 5, "fade": 0.4, "prompt": "Thai long-tail boat with a loud powerful engine speeding past from left to right on a river, water splashing and spray, exciting" },
+    "coin": { "take": 2, "seconds": 0.8, "prompt": "Single bright gold coin pickup, two quick sparkling metallic chimes, video game reward, clean, short" },
+    "gift": { "take": 2, "seconds": 2, "prompt": "Magical gift opening: soft sparkle, rising glittering chimes and bell arpeggio, happy and warm, short" },
+    "flower": { "take": 2, "seconds": 1.8, "prompt": "Gentle magical flower blooming, soft airy whoosh with delicate wind chimes and harp glissando, sweet and light" },
+    "heart": { "take": 2, "seconds": 1.2, "prompt": "Cute love heart reaction sound, two soft warm bell notes with a gentle bubbly pop, sweet and cheerful, short" },
+    "crown": { "take": 1, "seconds": 3, "prompt": "Royal coronation reveal, short majestic brass chord with shimmering golden sparkles and chimes, luxurious, ends cleanly" },
+    "tick": { "take": 1, "seconds": 0.5, "prompt": "Single tiny soft wooden interface tick, very short, dry and clean" },
+    "pop": { "take": 2, "seconds": 0.5, "prompt": "Single cute soft bubble pop, interface notification, very short, dry and clean" }
+  }
+}

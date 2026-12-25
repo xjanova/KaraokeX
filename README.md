@@ -118,7 +118,7 @@ dotnet build src/KaraokeX.App -c Release
 powershell -ExecutionPolicy Bypass -File tools/release.ps1 -Build 20261223.1
 ```
 
-ชุดเสียง XMAN Karaoke GM ใหญ่เกินที่ GitHub รับได้ จึงไม่อยู่ใน repo นี้ โปรแกรมที่ build จากโค้ดอย่างเดียวเล่นด้วย GeneralUser GS ส่วนตัวติดตั้งและ zip ในหน้า Releases มีให้ทั้งสองชุด
+ชุดเสียง XMAN Karaoke GM ใหญ่เกินที่ GitHub รับได้ จึงไม่อยู่ใน repo นี้ (ชุดใหญ่ 436 MB อยู่ใน release `soundfont-1` และโหลดได้จาก ห้องเสียง › SoundFont) โปรแกรมที่ build จากโค้ดอย่างเดียวเล่นด้วย GeneralUser GS ส่วนตัวติดตั้งและ zip ในหน้า Releases มีให้ทั้งสองชุด
 
 | โฟลเดอร์ | หน้าที่ |
 |---|---|
@@ -132,6 +132,6 @@ KaraokeX is a free karaoke player for Windows 10/11 (64-bit). It plays the karao
 
 ## สัญญาอนุญาตและเครดิต
 
-ใช้ฟรี แจกต่อได้ ห้ามขายหรือเปลี่ยนชื่อเป็นของตนเอง ดู [LICENSE.txt](LICENSE.txt) ส่วนประกอบของผู้อื่นดู [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) เสียงดนตรีที่ให้มามีสองชุด คือ XMAN Karaoke GM ของ XMAN Studio ซึ่งทำจากเสียงที่ Alexander Holm, Bengt Nilsson, Greg Sullivan, Jeff Learman, MTG, Wilkinson Audio, Lars Muldjord / DrumGizmo.org (CC BY) และผู้แบ่งปันแบบ CC0 เปิดให้ใช้ กับ GeneralUser GS โดย S. Christian Collins
+ใช้ฟรี แจกต่อได้ ห้ามขายหรือเปลี่ยนชื่อเป็นของตนเอง ดู [LICENSE.txt](LICENSE.txt) ส่วนประกอบของผู้อื่นดู [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt) เสียงดนตรีที่ให้มามีสองชุด คือ XMAN Karaoke GM ของ XMAN Studio ซึ่งทำจากเสียงที่ Alexander Holm, Bengt Nilsson, Greg Sullivan, Jeff Learman, MTG, Wilkinson Audio, Lars Muldjord / DrumGizmo.org (CC BY) และผู้แบ่งปันแบบ CC0 เปิดให้ใช้ กับ GeneralUser GS โดย S. Christian Collins เสียงเอฟเฟกต์สร้างด้วย [ElevenLabs](https://elevenlabs.io)
 
 ชื่อรูปแบบไฟล์และเครื่องหมายการค้าเป็นของเจ้าของแต่ละราย KaraokeX ไม่มีความเกี่ยวข้องกับผู้ผลิตโปรแกรมคาราโอเกะรายอื่น

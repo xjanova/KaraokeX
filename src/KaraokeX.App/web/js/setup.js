@@ -6,6 +6,7 @@ import * as library from './library.js'
 import * as mic from './mic.js'
 import * as about from './about.js'
 import * as fx from './fx.js'
+import * as large from './large.js'
 import { phonePanel } from './gifts.js'
 
 let root = null, at = 0, page = null, fonts = null, seen = new Set(), waiting = -1
@@ -66,7 +67,7 @@ async function fontPage() {
   const chips = h('div.wraprow', h('span.muted', 'ฟังเสียง'), tries.map(([n, v]) => h('button.btn.small', { type: 'button', class: v === sample ? 'on' : '', onclick: e => { sample = v; for (const b of chips.querySelectorAll('button')) b.classList.toggle('on', b === e.currentTarget); if (first) hear(first) } }, n)))
   return [chips, fonts.map(f => h('div.font.card', { class: f === first ? 'pick' : '' }, icon('note'), h('div.names', h('div.t.clip', f.name), h('div.a.clip', f.problem || `${f.mb} MB · ${f.presets} เสียง${f.drums ? ' · มีชุดกลอง' : ''}`)),
     !f.problem && button('ฟัง', 'play', () => hear(f), 'small'), f === first ? h('b.using', icon('check'), 'ใช้อยู่') : !f.problem && button('ใช้ชุดนี้', 'check', () => act('sound.fonts', { fonts: lead(f) }, `ใช้ “${f.name}” แล้ว`), 'small main'))),
-  h('div.wraprow', button('เพิ่มไฟล์ .sf2', 'plus', () => act('sound.addFont', {}, 'เพิ่ม SoundFont แล้ว')), search), near]
+  large.card(), h('div.wraprow', button('เพิ่มไฟล์ .sf2', 'plus', () => act('sound.addFont', {}, 'เพิ่ม SoundFont แล้ว')), search), near]
 }
 
 // ---------------------------------------------------------------- microphone

@@ -172,6 +172,8 @@ public sealed class Settings
     public List<SoundProfile> Profiles { get; set; } = [];
     /// <summary>Our own SoundFont was offered in place of the older one. Once only: who goes back to the older one keeps it.</summary>
     public bool OwnFont { get; set; }
+    /// <summary>Our own SoundFont was put before the fonts of the old program. Once only, for the same reason.</summary>
+    public bool OwnFontLeads { get; set; }
 
     /// <summary>The first set-up was finished or put off. Null = a file from before there was one: whoever has it knows the program.</summary>
     public bool? Welcomed { get; set; }

@@ -143,17 +143,21 @@ internal sealed partial class Show
             if (!list.Any(f => f.On)) throw new UserError("ต้องเปิดใช้ SoundFont อย่างน้อยหนึ่งไฟล์");
             _set.Sound.Fonts = list;
             SoundChanged();
+            SendLarge();
             return SoundInfo();
         },
         ["sound.addFont"] = (_, _) => AddFont(),
         ["sound.findFonts"] = (_, _) => FindFonts(),
         ["sound.useFont"] = (_, a) => UseFont(_foundFonts.Find(x => x == a.Text("path", 1000)) ?? throw new UserError("ไม่พบไฟล์นี้แล้ว")),
+        ["sound.large"] = (_, _) => GetLarge(),
+        ["sound.large.stop"] = (_, _) => { _largeStop?.Cancel(); return null; },
         ["sound.removeFont"] = (_, a) =>
         {
             var path = a.Text("path", 1000);
             if (_set.Sound.Fonts.Count(f => f.On && !f.Path.Equals(path, StringComparison.OrdinalIgnoreCase)) == 0) throw new UserError("ต้องเหลือ SoundFont ที่เปิดใช้อย่างน้อยหนึ่งไฟล์");
             _set.Sound.Fonts.RemoveAll(f => f.Path.Equals(path, StringComparison.OrdinalIgnoreCase));
             SoundChanged();
+            SendLarge();
             return SoundInfo();
         },
         ["sound.presets"] = (_, a) => Presets(a.Text("path", 1000)),
@@ -201,6 +205,7 @@ internal sealed partial class Show
             _set.Sound = p.Sound.Copy();
             _set.Sound.Repair();
             SoundChanged();
+            SendLarge();
             return SoundInfo();
         },
         ["sound.profile.delete"] = (_, a) => { _set.Profiles.RemoveAll(p => p.Name == a.Text("name", 40)); Touch(); return SoundInfo(); },
@@ -357,7 +362,7 @@ internal sealed partial class Show
 
     private object Init() => new
     {
-        version = About.Version, build = About.Build, welcome = _set.Welcomed != true, license = LicenseInfo(), xman = XmanInfo(), update = UpdateState(), library = LibraryInfo(), state = StateMessage(), song = _songMessage, result = _phase is "result" or "listening" ? _result : null,
+        version = About.Version, build = About.Build, welcome = _set.Welcomed != true, license = LicenseInfo(), xman = XmanInfo(), update = UpdateState(), large = LargeInfo(), library = LibraryInfo(), state = StateMessage(), song = _songMessage, result = _phase is "result" or "listening" ? _result : null,
         queue = _queue, ui = _set.Ui, options = OptionInfo(), singers = Singers(), pads = PadList(), ranking = Ranking(_memory.Tonight(5), null), favourites = _memory.Favourites,
         gifts = Gifts.Select(g => new { id = g.Id, name = g.Name, price = g.Price }),
         presets = MicSettings.Presets.Select(p => new { id = p.Id, name = p.Name }),

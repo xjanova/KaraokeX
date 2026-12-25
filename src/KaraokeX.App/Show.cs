@@ -107,6 +107,7 @@ internal sealed partial class Show : IDisposable
         foreach (var f in _set.Folders) SoundSetup.FindFonts(_set.Sound, f);
         SoundSetup.AddOwn(_set.Sound);
         if (!_set.OwnFont && SoundSetup.OfferOwn(_set.Sound)) { _set.OwnFont = true; Touch(); }
+        if (!_set.OwnFontLeads && SoundSetup.LeadOverOld(_set.Sound)) { _set.OwnFontLeads = true; Touch(); }
         foreach (var p in _set.Profiles) SoundSetup.AddOwn(p.Sound);
         _bank = _fonts.Build(_set.Sound);
 
@@ -314,7 +315,7 @@ internal sealed partial class Show : IDisposable
     {
         try
         {
-            foreach (var n in SfxLab.Names) _clips[n] = SfxLab.Make(n, AudioEngine.Rate);
+            foreach (var n in SfxLab.Names) _clips[n] = Recorded(n) ?? SfxLab.Make(n, AudioEngine.Rate);
             // the old program's own effects and score voices, if it is on this PC
             var old = _set.Folders.Find(f => Directory.Exists(Path.Combine(f, "SoundFx"))) ?? "";
             if (old.Length > 0)
@@ -329,6 +330,15 @@ internal sealed partial class Show : IDisposable
             Post(() => Send(new { type = "pads", pads = PadList() }));
         }
         catch (Exception e) { Log.Error("sound effects", e); }
+    }
+
+    /// <summary>The sound that comes with the program; null when its file is missing or broken, and the computed one steps in.</summary>
+    private static Clip? Recorded(string name)
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "sounds", "fx", name + ".wav");
+        try { if (File.Exists(file)) return Clip.FromWav(file, AudioEngine.Rate); }
+        catch (Exception e) when (e is IOException or InvalidDataException or UnauthorizedAccessException) { Log.Write($"sound effect {name}: {e.Message}"); }
+        return null;
     }
 
     private List<object> PadList() =>
@@ -395,6 +405,7 @@ internal sealed partial class Show : IDisposable
     public void Dispose()
     {
         _stop = true;
+        _largeStop?.Cancel();
         _air?.Dispose();
         _scan?.Dispose();
         _finder?.Dispose();

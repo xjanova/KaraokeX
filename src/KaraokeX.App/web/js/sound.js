@@ -3,6 +3,7 @@ import { S, h, fill, icon, button, iconButton, slider, dial, toggle, choose, on,
 import { tellSoon } from './host.js'
 import { status } from './mic.js'
 import * as sheet from './sheet.js'
+import * as large from './large.js'
 
 const percent = v => Math.round(v * 100) + '%', plus = v => (v > 0 ? '+' : '') + v
 const db = g => g <= 0.001 ? 'ปิด' : plus(Math.round(20 * Math.log10(g))) + ' dB'
@@ -100,6 +101,7 @@ async function fontPage() {
   const first = info.fonts.findIndex(f => f.on)
   return [h('p.muted', 'เสียงมาจากไฟล์ที่เปิดอยู่ลำดับบนสุดก่อน เสียงที่ไฟล์นั้นไม่มีจะใช้ของไฟล์ถัดไป'),
     info.fonts.map((f, i) => h('div.font.card', { class: i === first ? 'pick' : '' }, toggle(f.on, v => send(info.fonts.map(x => x === f ? { ...x, on: v } : x)), 'ใช้ไฟล์นี้'), h('div.names', h('div.t.clip', f.name), h('div.a.clip', f.problem || `${f.mb} MB · ${f.presets} เสียง${f.drums ? ' · มีชุดกลอง' : ''}${i === first ? ' · ตัวหลัก' : ''}`)), iconButton('up', 'เลื่อนขึ้น', () => move(i, -1), 'ghost small'), iconButton('down', 'เลื่อนลง', () => move(i, 1), 'ghost small'), iconButton('trash', 'เอาออกจากรายการ (ไฟล์ยังอยู่)', async () => { if (await confirm('เอาออกจากรายการไหม', `“${f.name}” จะไม่ถูกใช้ แต่ไฟล์ในเครื่องยังอยู่`, 'เอาออก')) { try { info = await ask('sound.removeFont', { path: f.path }) } catch (e) { toast(e.message, 'error') } go('fonts') } }, 'ghost small'))),
+    large.card(),
     button('เพิ่ม SoundFont (.sf2)', 'plus', async () => { try { if (await ask('sound.addFont')) toast('เพิ่ม SoundFont แล้ว') } catch (e) { toast(e.message, 'error') } go('fonts') }, 'main'), button('ค้นหา SoundFont ในเครื่องนี้', 'search', findFonts), nearby,
     h('h3', 'ชุดเสียงที่บันทึกไว้'), h('p.muted', 'เก็บ SoundFont แมพเสียง โทน และจูนทั้งหมดไว้ในชื่อเดียว'),
     h('div.wraprow', info.profiles.map(n => h('span.saved', button(n, 'check', async () => { try { info = await ask('sound.profile.load', { name: n }); toast(`ใช้ชุดเสียง “${n}” แล้ว`) } catch (e) { toast(e.message, 'error') } go('fonts') }), iconButton('close', 'ลบชุดนี้', async () => { if (await confirm('ลบชุดเสียงนี้ไหม', n, 'ลบ', true)) { await tell('sound.profile.delete', { name: n }); go('fonts') } }, 'ghost small'))), button('บันทึกชุดปัจจุบัน', 'save', saveProfile)),
@@ -171,5 +173,7 @@ async function editMap(n, old) {
 }
 
 const pages = { mic: micPage, mixer: mixerPage, tone: tonePage, fonts: fontPage, map: mapPage }
+let largeState = ''
+on('large', m => { const s = m.large.state; if (s !== largeState && s === 'listed' && sheet.name() === 'sound' && tab === 'fonts') go('fonts'); largeState = s })
 on('song', () => { if (sheet.name() === 'sound' && (tab === 'mixer' || tab === 'map')) go(tab) })
 sheet.define('sound', 'ห้องเสียง', 'right', () => ({ body: [tabs, body], shown: () => go(tab), hidden: () => { tell('meters', { on: false }); meters = null } }), { width: '52rem', wide: true })
