@@ -6,7 +6,7 @@ export const S = {
   role: new URLSearchParams(location.search).get('role') || 'main',
   state: { phase: 'idle', playing: false, key: 0, tempo: 1, coins: 0, mic: {} }, song: null, result: null, queue: [], library: {}, singers: { list: [], current: '' },
   favourites: new Set(), gifts: [], pads: [], ranking: [], options: {}, presets: [], programs: [], drums: {}, families: { melodic: [], drum: [] }, devices: { speakers: [], mics: [] }, phone: {},
-  ui: {}, license: {}, xman: {}, update: { version: '', percent: -1 },
+  ui: {}, license: {}, xman: {}, update: { version: '', percent: -1 }, large: { state: 'none', percent: -1, mb: 0 },
   /** all screens, and the settings in which this one differs from the main window */
   screens: [], own: {}, cams: { list: [], pair: {} }, air: { on: false, places: [] }, givers: [], face: false,
   /** everybody with a level and a rank, by id; the ten ranks; the rules and wishes about silver coins; the room for gold */
@@ -39,6 +39,7 @@ export function setUi(set) { Object.assign(S.ui, set); emit('ui-changed', set); 
 
 // kept here, so that everybody who listens sees the new state already
 on('library', m => { S.library = m.library })
+on('large', m => { S.large = m.large })
 on('devices', m => { S.devices = m.devices })
 on('singers', m => { S.singers = m.singers })
 on('phone', m => { S.phone = onAir ? {} : m.phone })

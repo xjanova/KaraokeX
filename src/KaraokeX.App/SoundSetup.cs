@@ -35,18 +35,16 @@ internal sealed class SoundSetup : IDisposable
 
     public string? Problem(string path) { lock (_gate) return _bad.GetValueOrDefault(path); }
 
-    /// <summary>Adds the fonts of the old program to the list the first time, best all-round font first.</summary>
+    /// <summary>Adds the fonts of the old program to the list. They wait behind our own font; only a build without it plays with them at once, best all-round font first.</summary>
     public static void FindFonts(SoundSettings s, string root)
     {
         var folder = Path.Combine(root, "SoundFont");
         if (!Directory.Exists(folder)) return;
         var known = s.Fonts.Select(f => f.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var first = s.Fonts.All(f => IsOwn(f.Path));
+        var first = s.Fonts.All(f => IsOwn(f.Path)) && !File.Exists(OwnPath(OwnNames[0]));
         var at = 0;
         var sizes = new HashSet<long>();
         foreach (var f in s.Fonts) if (File.Exists(f.Path)) sizes.Add(new FileInfo(f.Path).Length);
-        // the prize-winning font has every GM instrument; the GS font behind it adds the variations it lacks
-        static int Rank(string name) => name.Contains("ประกวด") ? 0 : name.StartsWith("Kongmusic", StringComparison.OrdinalIgnoreCase) ? 1 : name.StartsWith("Nong", StringComparison.OrdinalIgnoreCase) ? 2 : 3;
         foreach (var file in new DirectoryInfo(folder).EnumerateFiles("*.sf2").OrderBy(f => Rank(f.Name)).ThenBy(f => f.Name))
         {
             if (known.Contains(file.FullName) || !sizes.Add(file.Length)) continue; // the library holds one font twice
@@ -56,11 +54,15 @@ internal sealed class SoundSetup : IDisposable
         if (first && s.Fonts.Count > 0 && !s.Fonts.Any(f => f.On)) s.Fonts[0].On = true;
     }
 
+    // the prize-winning font has every GM instrument; the GS font behind it adds the variations it lacks
+    private static int Rank(string name) => name.Contains("ประกวด") ? 0 : name.StartsWith("Kongmusic", StringComparison.OrdinalIgnoreCase) ? 1 : name.StartsWith("Nong", StringComparison.OrdinalIgnoreCase) ? 2 : 3;
+
     // ---------------------------------------------------------------- the fonts that come with the program
 
     /// <summary>Our own font first. The older one stays for those who like it, but off: two whole fonts at once would mix two bands.</summary>
     private static readonly string[] OwnNames = ["XMAN-Karaoke-GM.sf2", "GeneralUser-GS.sf2"];
     private static bool Is(string path, string name) => path.EndsWith(@"\sounds\" + name, StringComparison.OrdinalIgnoreCase);
+    private static string OwnPath(string name) => Path.Combine(AppContext.BaseDirectory, "sounds", name);
     private static bool IsOwn(string path) => OwnNames.Any(name => Is(path, name));
 
     /// <summary>Keeps the program's own fonts in the list, each for itself, also after the program's folder was moved.</summary>
@@ -68,7 +70,7 @@ internal sealed class SoundSetup : IDisposable
     {
         foreach (var name in OwnNames)
         {
-            var path = Path.Combine(AppContext.BaseDirectory, "sounds", name);
+            var path = OwnPath(name);
             if (!File.Exists(path)) continue; // ours is too big for GitHub: a build from the code alone has only the older one
             var kept = false;
             for (var i = 0; i < s.Fonts.Count; i++)
@@ -79,7 +81,9 @@ internal sealed class SoundSetup : IDisposable
                 kept = true;
             }
             foreach (var m in s.Instruments.Values.Concat(s.Drums.Values)) if (Is(m.Font, name)) m.Font = path;
-            if (!kept) s.Fonts.Add(new FontEntry { Path = path, On = !s.Fonts.Any(f => f.On) });
+            if (kept) continue;
+            var none = !s.Fonts.Any(f => f.On);
+            s.Fonts.Insert(none ? 0 : s.Fonts.Count, new FontEntry { Path = path, On = none });
         }
     }
 
@@ -97,6 +101,24 @@ internal sealed class SoundSetup : IDisposable
         }
         return true;
     }
+
+    /// <summary>Earlier versions switched the old program's fonts on by themselves. Where that is still so, ours leads now; a choice somebody made stays.</summary>
+    /// <returns>False while our font is not here, so that it can be done later.</returns>
+    public static bool LeadOverOld(SoundSettings s)
+    {
+        if (s.Fonts.Find(f => Is(f.Path, OwnNames[0])) is not { } ours || !File.Exists(ours.Path)) return false;
+        var on = s.Fonts.FindAll(f => f.On);
+        static bool Automatic(FontEntry f) => Path.GetFileName(Path.GetDirectoryName(f.Path)) == "SoundFont" && Rank(Path.GetFileName(f.Path)) < 2;
+        if (on.Count == 0 || !on.All(Automatic)) return true;
+        foreach (var f in on) f.On = false;
+        s.Fonts.Remove(ours);
+        s.Fonts.Insert(0, ours);
+        ours.On = true;
+        return true;
+    }
+
+    /// <summary>Switches the fonts that came with the program off, for another one that has every sound itself.</summary>
+    public static void RestOwn(SoundSettings s) { foreach (var f in s.Fonts) if (IsOwn(f.Path)) f.On = false; }
 
     /// <summary>Looks for SoundFonts on every drive, nearest folders first, for a limited time.</summary>
     public static List<string> FindOnThisPc(TimeSpan limit)

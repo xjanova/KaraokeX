@@ -260,6 +260,9 @@ kbd{font:inherit;font-weight:600;background:var(--chip);color:var(--chip-text);b
 .welcome .muted{color:var(--home-soft)}
 .near{display:grid;gap:.5rem;width:min(44rem,100%)}
 .near:empty{display:none}
+.font.large[hidden]{display:none}
+.font.large .gauge{height:.4rem;margin-top:.35rem}
+.font.large .gauge i{transition:width .3s}
 .kinds{display:flex;flex-wrap:wrap;gap:.45rem;justify-content:center}
 .pane .kinds{justify-content:flex-start}
 .kinds .tag{font-size:.95rem;padding:.25rem .8rem;text-shadow:none}

@@ -101,15 +101,28 @@ internal sealed partial class Site : IDisposable
         Directory.CreateDirectory(folder);
         foreach (var old in Directory.EnumerateFiles(folder, "KaraokeX-Setup-*")) try { File.Delete(old); } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         var target = Path.Combine(folder, $"KaraokeX-Setup-{Version.Parse(u.Version)}.exe");
+        await Fetch(url, target, u.Sha256, u.Size, false, progress, stop);
+        return target;
+    }
+
+    /// <summary>Downloads one file. It gets its name only when its checksum is right.</summary>
+    /// <param name="resume">Carry on with what an earlier try left behind.</param>
+    public async Task Fetch(Uri url, string target, string sha256, long size, bool resume, Action<int> progress, CancellationToken stop)
+    {
         var part = target + ".part";
-        using (var r = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, stop))
+        long done = resume && File.Exists(part) ? new FileInfo(part).Length : 0;
+        if (done > size) done = 0;
+        if (done == 0 || done < size)
         {
+            using var ask = new HttpRequestMessage(HttpMethod.Get, url);
+            if (done > 0) ask.Headers.Range = new(done, null);
+            using var r = await _http.SendAsync(ask, HttpCompletionOption.ResponseHeadersRead, stop);
             r.EnsureSuccessStatusCode();
-            var all = r.Content.Headers.ContentLength ?? u.Size;
+            if (r.StatusCode != HttpStatusCode.PartialContent) done = 0; // the whole file comes again
+            var all = r.Content.Headers.ContentLength + done ?? size;
             await using var from = await r.Content.ReadAsStreamAsync(stop);
-            await using var to = File.Create(part);
+            await using var to = new FileStream(part, done > 0 ? FileMode.Append : FileMode.Create, FileAccess.Write);
             var buffer = new byte[1 << 17];
-            long done = 0;
             var shown = -1;
             while (true)
             {
@@ -117,7 +130,7 @@ internal sealed partial class Site : IDisposable
                 wait.CancelAfter(TimeSpan.FromSeconds(45)); // a dead line must not hang forever
                 var n = await from.ReadAsync(buffer, wait.Token);
                 if (n == 0) break;
-                if ((done += n) > 1L << 30) throw new InvalidDataException("the update is too large");
+                if ((done += n) > 1L << 30) throw new InvalidDataException("the file is too large");
                 await to.WriteAsync(buffer.AsMemory(0, n), stop);
                 var percent = all > 0 ? (int)Math.Min(100, done * 100 / all) : 0;
                 if (percent != shown) progress(shown = percent);
@@ -125,9 +138,8 @@ internal sealed partial class Site : IDisposable
         }
         string sum;
         await using (var f = File.OpenRead(part)) sum = Convert.ToHexStringLower(await SHA256.HashDataAsync(f, stop));
-        if (sum != u.Sha256) { File.Delete(part); throw new InvalidDataException("the update does not match its checksum"); }
+        if (sum != sha256) { File.Delete(part); throw new InvalidDataException("the file does not match its checksum"); }
         File.Move(part, target, true);
-        return target;
     }
 
     private Task<(int Status, JsonElement? Answer)> Post(string path, Dictionary<string, string> body) => PostTo(Api(path), body);
