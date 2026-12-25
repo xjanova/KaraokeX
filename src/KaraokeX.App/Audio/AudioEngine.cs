@@ -72,6 +72,12 @@ internal sealed class AudioEngine : IDisposable
     public volatile float ExtraDelay;
     public volatile int Period = 240;
     public int Glitches { get; private set; }
+    /// <summary>Milliseconds from the microphone to the speakers, as the sound card reports them; 0 = not known.</summary>
+    public float VoiceDelay { get; private set; }
+    private int _reserve;                       // periods kept ready beyond the shortest buffer, after dropouts
+    private int _calmSeconds = 60;              // quiet time before the buffer gets shorter again
+    private double _sungAt;                     // when the first sample of the last piece was sung
+    private int _lastPiece;
     public string OutputState { get; private set; } = "starting";
     public string OutputDeviceId { get; private set; } = "";
     private volatile float _peak;
@@ -168,6 +174,8 @@ internal sealed class AudioEngine : IDisposable
         if (id == _wantedDevice && period == _wantedPeriod) return;
         _wantedDevice = _device = id;
         _wantedPeriod = Period = period;
+        _reserve = 0;
+        _calmSeconds = 60;
         Reopen();
     }
 
@@ -288,21 +296,27 @@ internal sealed class AudioEngine : IDisposable
     {
         _deviceFrames = 0;
         _pieceCount = 0;
-        var fill = Math.Min(s.BufferFrames, s.PeriodFrames * (Period >= 480 ? 3 : 2));
-        _fill = fill;
+        // a period is taken from the buffer all at once: ten milliseconds ready at that moment is the shortest that is safe
+        var shortest = Period >= 480 ? 3 : s.Fast ? (479 + s.PeriodFrames) / s.PeriodFrames : 2;
+        int Wanted() => Math.Min(s.BufferFrames, s.PeriodFrames * (shortest + _reserve));
+        var fill = _fill = Wanted();
+        VoiceDelay = 0;
         Fill(s, fill);
         WasapiStream.Check("Start", s.Client.Start());
         State("on");
         int quiet = 0, late = 0, told = 0;
-        long checkedAt = Now(), wokeAt = checkedAt;
+        long checkedAt = Now(), wokeAt = checkedAt, brokeAt = checkedAt;
+        var toldDelay = 0f;
         while (!_stop && !_reopenAsked)
         {
             if (!s.Ready.WaitOne(300)) { if (++quiet > 6) throw new AudioDeviceException("Speakers stopped", unchecked((int)0x88890004)); }
             else quiet = 0;
             WasapiStream.Check("GetCurrentPadding", s.Client.GetCurrentPadding(out var padding));
             var woke = Now();
-            if (padding == 0 && _deviceFrames > Rate)
+            // an empty buffer alone is no dropout: the next period is only due later
+            if (padding == 0 && _deviceFrames > Rate && woke - wokeAt > (fill + s.PeriodFrames) * 9_700_000L / Rate)
             {
+                brokeAt = woke;
                 late++;
                 Glitches++;
                 if (told++ < 20) { var ms = (woke - wokeAt) / 10000.0; ThreadPool.QueueUserWorkItem(_ => Log.Write($"dropout: {ms:0.0} ms since the last visit")); }
@@ -310,13 +324,35 @@ internal sealed class AudioEngine : IDisposable
             wokeAt = woke;
             if (fill > padding) Fill(s, fill - (int)padding);
             WasapiStream.Check("GetPosition", s.Clock!.GetPosition(out var pos, out var qpc));
-            Publish(pos / (double)s.ClockFrequency * Rate, (long)qpc);
+            var playing = pos / (double)s.ClockFrequency * Rate;
+            Publish(playing, (long)qpc);
+            if (_sungAt > 0 && MicToSpeakers)
+            {
+                var ms = (float)((qpc + (_deviceFrames - _lastPiece + _limiter.Latency - playing) * 1e7 / Rate - _sungAt) / 1e4);
+                VoiceDelay = VoiceDelay <= 0 ? ms : VoiceDelay + (ms - VoiceDelay) * 0.01f;
+            }
+            else VoiceDelay = 0;
             if (Now() - checkedAt > 100_000_000)
             {
-                // more than a few dropouts in ten seconds: this PC needs a longer buffer
-                if (late > 3 && Period < 480) { Log.Write($"{late} dropouts, longer buffer from now on"); Period = 480; return; }
+                // a few dropouts in ten seconds: keep more ready. Every bit of it delays the voice, so it goes back after a quiet time
+                if (late > 1 && Period < 480)
+                {
+                    _calmSeconds = Math.Min(1920, _calmSeconds * 2);
+                    _reserve++;
+                    if (Wanted() > fill) { fill = _fill = Wanted(); Log.Write($"{late} dropouts, {fill} frames ready from now on"); }
+                    else if (late > 3) { Log.Write($"{late} dropouts, longer buffer from now on"); Period = 480; return; }
+                    else _reserve--;
+                }
+                else if (late == 0 && Now() - brokeAt > _calmSeconds * 10_000_000L)
+                {
+                    brokeAt = Now();
+                    if (_reserve > 0 && Period < 480) { _reserve--; fill = _fill = Wanted(); Log.Write($"no dropouts, back to {fill} frames"); }
+                    // another stream has to be opened for this one, which can be heard: never in the middle of a song
+                    else if (Period != _wantedPeriod && !_playing) { Log.Write("no dropouts, back to the short buffer"); _reserve = 0; Period = _wantedPeriod; return; }
+                }
                 late = 0;
                 checkedAt = Now();
+                if (VoiceDelay > 0 && MathF.Abs(VoiceDelay - toldDelay) > 3) { toldDelay = VoiceDelay; var d = toldDelay; ThreadPool.QueueUserWorkItem(_ => Log.Write($"voice delay: {d:0.0} ms")); }
             }
         }
     }
@@ -384,9 +420,12 @@ internal sealed class AudioEngine : IDisposable
         Effects(l, r);
 
         var mic = _mic.AsSpan(0, n);
-        if (Mic.Read(mic) | true) // the echo must ring out even after the microphone is switched off
-            if (MicToSpeakers) MicFx.Process(mic, l, r);
-            else if (Air is not null) { l.CopyTo(_airL); r.CopyTo(_airR); MicFx.Process(mic, _airL.AsSpan(0, n), _airR.AsSpan(0, n)); }
+        var heard = Mic.Read(mic);
+        _sungAt = heard ? Mic.ReadAt : 0;
+        _lastPiece = n;
+        // the echo must ring out even after the microphone is switched off
+        if (MicToSpeakers) MicFx.Process(mic, l, r);
+        else if (Air is not null) { l.CopyTo(_airL); r.CopyTo(_airR); MicFx.Process(mic, _airL.AsSpan(0, n), _airR.AsSpan(0, n)); }
 
         _limiter.Process(l, r);
         Recorder.Add(l, r);

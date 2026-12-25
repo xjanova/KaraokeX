@@ -23,6 +23,19 @@ export function status() {
 }
 const lines = new Set()
 
+/** How long the voice takes to the speakers, as the sound card reports it. */
+export function delay() {
+  const e = h('p.muted', { hidden: true })
+  const look = async () => {
+    const ms = await ask('mic.get').then(m => m.delay, () => 0)
+    e.hidden = !(ms > 0)
+    e.textContent = `เสียงร้องจากไมค์ถึงลำโพงใช้เวลา ${ms} ms${ms > 60 ? ' ถ้ารู้สึกช้า ให้ปิด “เครื่องช้า: ใช้บัฟเฟอร์ยาวขึ้น” ในหน้าตั้งค่า และเลี่ยงลำโพงบลูทูธ' : ''}`
+  }
+  look()
+  const timer = setInterval(() => e.isConnected ? look() : clearInterval(timer), 3000)
+  return e
+}
+
 let box = null, rows = new Map()
 export function find() {
   if (box?.isConnected || !main) return

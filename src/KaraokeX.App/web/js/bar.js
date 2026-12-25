@@ -18,8 +18,9 @@ seek.addEventListener('pointercancel', () => { held = null; tip.hidden = true })
 const play = h('button.btn.main.play', { type: 'button', onclick: () => tell(S.state.phase === 'idle' || S.state.phase === 'result' ? 'start' : 'pause') })
 const next = iconButton('next', 'เพลงต่อไป', () => leave('next'), 'next')
 const stop = iconButton('stop', 'หยุดและกลับหน้าเลือกเพลง', () => leave('stop'), 'next')
-const stepper = (label, cmd, down, up) => { const out = h('output'); const e = h('div.stack', h('div.label', label), h('div.step', h('button.btn', { type: 'button', 'aria-label': `ลด${label}`, onclick: () => tell(cmd, { d: down }) }, icon('minus')), out, h('button.btn', { type: 'button', 'aria-label': `เพิ่ม${label}`, onclick: () => tell(cmd, { d: up }) }, icon('plus')))); e.out = out; e.title = `ดับเบิลคลิกตัวเลขเพื่อกลับค่าเดิม`; out.addEventListener('dblclick', () => tell(cmd, { v: cmd === 'key' ? 0 : 1 })); return e }
-const key = stepper('คีย์', 'key', -1, 1), tempo = stepper('จังหวะ', 'tempo', -0.05, 0.05)
+const stepper = (label, cmd, down, up) => { const out = h('output'); const e = h('div.stack', h('div.label', label), h('div.step', h('button.btn', { type: 'button', 'aria-label': `ลด${label}`, onclick: () => tell(cmd, { d: down }) }, icon('minus')), out, h('button.btn', { type: 'button', 'aria-label': `เพิ่ม${label}`, onclick: () => tell(cmd, { d: up }) }, icon('plus')))); e.out = out; e.title = `ดับเบิลคลิกตัวเลขเพื่อกลับค่าเดิม`; out.addEventListener('dblclick', () => tell(cmd, { v: { key: 0, tempo: 1, guide: 0.45 }[cmd] })); return e }
+const key = stepper('คีย์', 'key', -1, 1), tempo = stepper('จังหวะ', 'tempo', -0.05, 0.05), guide = stepper('เสียงไกด์', 'guide', -0.1, 0.1)
+const guideTitle = 'ความดังทำนองนำ (ไกด์ร้อง) ดับเบิลคลิกตัวเลขเพื่อกลับค่าเดิม'
 const music = slider({ max: 1.2, value: 1, label: 'เสียงดนตรี', oninput: v => tellSoon('music', 'volume', { music: v }) })
 const micVol = slider({ max: 1.6, value: 0.8, label: 'เสียงไมค์', oninput: v => tellSoon('micv', 'volume', { mic: v }) })
 const micBtn = h('button.btn.tool', { type: 'button', onclick: () => mic.broken() ? mic.find() : tell('mic', { on: !S.state.mic.on }) })
@@ -38,7 +39,7 @@ const look = (ic, text, name, title) => h('button.btn.tool', { type: 'button', t
 const looks = { chords: look('chord', 'คอร์ด', 'chords', 'แสดงคอร์ดเพลง (C)'), tab: look('tab', 'แท็บ', 'tab', 'แสดงแท็บกีตาร์ (T)') }
 const full = iconButton('full', 'เต็มจอ (F11)', () => tell('fullscreen'), 'ghost')
 const nextName = h('b.clip'), upnext = h('button.btn.upnext', { type: 'button', title: 'ข้ามไปร้องเพลงต่อไป', onclick: () => S.queue.length ? leave('next') : sheet.open('songs') }, icon('queue'), h('span.grow', h('small', 'เพลงต่อไป'), nextName))
-const songOnly = [seek, play, next, stop, h('i.sep'), key, tempo, h('i.sep')]
+const songOnly = [seek, play, next, stop, h('i.sep'), key, tempo, guide, h('i.sep')]
 
 export const root = h('div.bar.panel', { role: 'toolbar', 'aria-label': 'แถบควบคุม' }, songOnly,
   h('label.vol', { title: 'เสียงดนตรี' }, icon('sound'), music), h('div.vol', micBtn, h('div.micmeter', meter), micVol), h('i.sep'), Object.values(looks), Object.values(tools), full, upnext)
@@ -57,9 +58,13 @@ export function state() {
   redraw(play, s.playing, icon(s.playing ? 'pause' : 'play'))
   play.setAttribute('aria-label', s.playing ? 'พัก' : 'เล่นต่อ')
   play.title = s.playing ? 'พัก (Space)' : 'เล่นต่อ (Space)'
-  key.hidden = tempo.hidden = !notes
+  key.hidden = tempo.hidden = guide.hidden = !notes
   key.out.textContent = s.key > 0 ? `+${s.key}` : s.key
   tempo.out.textContent = S.song?.bpm ? Math.round(S.song.bpm * s.tempo) : `${Math.round(s.tempo * 100)}%`
+  const led = (S.song?.guide ?? -1) >= 0
+  guide.out.textContent = !led ? '–' : s.guide < 0.005 ? 'ปิด' : `${Math.round(s.guide * 100)}%`
+  for (const b of guide.querySelectorAll('button')) b.disabled = !led
+  guide.title = led ? guideTitle : 'เพลงนี้ไม่มีทำนองนำในไฟล์'
   music.set(s.music)
   micVol.set(s.mic.volume)
   const bad = mic.broken(s.mic)

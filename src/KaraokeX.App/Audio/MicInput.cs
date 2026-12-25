@@ -16,7 +16,11 @@ internal sealed class MicInput : IDisposable
     private double _fill;
     private bool _primed;
     private float _fade;
-    private int _extra;                         // frames of safety added after a dropout
+    private double _reserve = -1;                // frames kept beyond what the next read takes; -1 = not chosen yet
+    private double _spare = double.MaxValue;     // the least that was left over since the last look
+    private int _calm, _patience = Patience;     // frames since the last look, and how long to look
+    private const int Patience = AudioEngine.Rate * 4, Margin = 96;
+    private double _readAt;
 
     private readonly float[] _heard = new float[Size];
     private long _heardWrite;
@@ -29,6 +33,7 @@ internal sealed class MicInput : IDisposable
     private volatile string? _device;
     private volatile float _peak;
     private volatile int _period = 480;
+    private volatile bool _newStream;
     private readonly float[] _power = new float[64];
     private readonly MicWatch _watch = new();
 
@@ -40,6 +45,8 @@ internal sealed class MicInput : IDisposable
     public string DeviceId => _id;
     private volatile string _id = "";
     public int WantedPeriod { get; set; } = 240;
+    /// <summary>When the first sample of the last <see cref="Read"/> was sung; 0 = nothing was read. Audio thread only.</summary>
+    public double ReadAt => _readAt;
     public volatile float FloorDb = -52;
     /// <summary>For tests: a voice file that is read in step with the song instead of a real microphone.</summary>
     public (float[] Voice, Func<long, double?> Position)? Simulated { get; set; }
@@ -92,6 +99,7 @@ internal sealed class MicInput : IDisposable
                 {
                     if (s.Raw && _watch.NeedsPlain(s.DeviceId)) { s.Dispose(); s = WasapiStream.Open(_device, false, WantedPeriod, false); }
                     _period = s.PeriodFrames;
+                    _newStream = true;
                     if (_id != s.DeviceId) { _id = s.DeviceId; Array.Clear(_power); State = "opening"; } // so that the new name is told
                     WasapiStream.Check("Start", s.Client.Start());
                     _watch.Opened(s.DeviceId, s.Raw, step);
@@ -219,15 +227,18 @@ internal sealed class MicInput : IDisposable
 
     /// <summary>
     /// Called by the audio thread. The microphone and the speakers run on different clocks, so the reading
-    /// speed follows the filling of the buffer by a fraction of a percent.
+    /// speed follows the filling of the buffer by a fraction of a percent. What is kept in reserve is delay that
+    /// the singer hears, so it shrinks to what this PC really needs, and grows again when the sound broke off.
     /// </summary>
     /// <returns>False when there is nothing to hear.</returns>
     public bool Read(Span<float> output)
     {
         output.Clear();
+        _readAt = 0;
+        if (_newStream || _reserve < 0) { _newStream = false; _reserve = _period * 0.6; _patience = Patience; Look(); }
         var w = Volatile.Read(ref _write);
         var fill = w - _read;
-        var target = output.Length + _period * 0.6 + 96 + _extra;
+        var target = output.Length + Margin + _reserve;
         if (!_primed)
         {
             if (!_enabled || fill < target && w - _read < Size / 2 && w < target) return false;
@@ -244,10 +255,19 @@ internal sealed class MicInput : IDisposable
         {
             // the microphone stopped or came late: start again with a little more reserve
             _primed = false;
-            _extra = Math.Min(960, _extra + 96);
+            _reserve = Math.Min(_period * 0.6 + 960, _reserve + 96);
+            _patience = Math.Min(AudioEngine.Rate * 240, _patience * 2);
+            Look();
             _read = w;
             return false;
         }
+        _spare = Math.Min(_spare, fill - output.Length);
+        if ((_calm += output.Length) > _patience)
+        {
+            if (_spare > Margin + 24) _reserve = Math.Max(0, _reserve - (_spare - Margin) * 0.5);
+            Look();
+        }
+        _readAt = SungAt(_read);
         for (var i = 0; i < output.Length; i++)
         {
             var k = (long)_read;
@@ -263,6 +283,18 @@ internal sealed class MicInput : IDisposable
         return true;
     }
 
+    private void Look() { _spare = double.MaxValue; _calm = 0; }
+
+    /// <summary>The moment a frame was sung.</summary>
+    private double SungAt(double position)
+    {
+        long frame, time;
+        int v;
+        do { v = Volatile.Read(ref _anchorVersion); frame = Volatile.Read(ref _anchorFrame); time = Volatile.Read(ref _anchorTime); }
+        while ((v & 1) != 0 || v != Volatile.Read(ref _anchorVersion));
+        return time + (position - frame) * 10_000_000 / AudioEngine.Rate;
+    }
+
     // ---------------------------------------------------------------- to the pitch tracker
 
     private void ListenLoop()
@@ -272,11 +304,7 @@ internal sealed class MicInput : IDisposable
         long at = 0;
         void Frame(VoiceFrame f)
         {
-            long frame, time;
-            int v;
-            do { v = Volatile.Read(ref _anchorVersion); frame = Volatile.Read(ref _anchorFrame); time = Volatile.Read(ref _anchorTime); }
-            while ((v & 1) != 0 || v != Volatile.Read(ref _anchorVersion));
-            Voice?.Invoke(f, time - (frame - f.Position) * 10_000_000 / AudioEngine.Rate);
+            Voice?.Invoke(f, (long)SungAt(f.Position));
         }
         Action<VoiceFrame> onFrame = Frame;
         while (!_stop)

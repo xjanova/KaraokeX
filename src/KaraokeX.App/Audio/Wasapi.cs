@@ -113,6 +113,8 @@ internal sealed class WasapiStream : IDisposable
     public string DeviceId { get; }
     /// <summary>Capture only: the effects of the driver are skipped.</summary>
     public bool Raw { get; private init; }
+    /// <summary>Opened with the short period of the driver, without conversion.</summary>
+    public bool Fast { get; private init; }
     private readonly List<object> _com = [];
 
     [DllImport("ole32.dll")] private static extern int CoCreateInstance(in Guid type, nint outer, uint context, in Guid iid, out nint result);
@@ -204,7 +206,7 @@ internal sealed class WasapiStream : IDisposable
                 Check("GetSharedModeEnginePeriod", client.GetSharedModeEnginePeriod(mix, out _, out var step, out var shortest, out var longest));
                 var frames = (uint)Math.Clamp((period + step - 1) / Math.Max(1, step) * step, shortest, longest);
                 Check("InitializeSharedAudioStream", client.InitializeSharedAudioStream(EventCallback, frames, mix, 0));
-                return new WasapiStream(client, id, f.Channels, (int)frames, render) { Raw = raw };
+                return new WasapiStream(client, id, f.Channels, (int)frames, render) { Raw = raw, Fast = true };
             }
 
             var format = WaveFormat.Float(48000, 2);

@@ -1,7 +1,7 @@
 // The sound room: SoundFonts, sound map, mixer, tone and tuning, microphone and echo.
 import { S, h, fill, icon, button, iconButton, slider, dial, toggle, choose, on, ask, tell, toast, confirm, dialog, clamp } from './core.js'
 import { tellSoon } from './host.js'
-import { status } from './mic.js'
+import { status, delay } from './mic.js'
 import * as sheet from './sheet.js'
 import * as large from './large.js'
 
@@ -49,7 +49,7 @@ async function micPage() {
     b.disabled = false
     b.querySelector('span').textContent = 'ตั้งให้อัตโนมัติ'
   })
-  return [status(), h('h3', 'เสียงสำเร็จรูป'), presets,
+  return [status(), delay(), h('h3', 'เสียงสำเร็จรูป'), presets,
     h('div.grid2', h('div', h('h3', 'เอคโค่'), by(['echoLevel', 'echoTimeMs', 'echoFeedback', 'echoTone', 'echoBounce'])), h('div', h('h3', 'ความก้อง'), by(['reverbLevel', 'reverbSeconds', 'reverbSize', 'double'])),
       h('div', h('h3', 'เนื้อเสียง'), by(['lowDb', 'midDb', 'highDb', 'compress'])), h('div', h('h3', 'ไมค์'), dial({ label: 'ความดังไมค์', min: 0, max: 1.6, step: 0.01, value: v.volume, show: percent, oninput: x => { v.volume = x; tellSoon('micv', 'volume', { mic: x }) } }), by(['gateDb']),
         h('label.opt', h('span.grow', 'กันไมค์หอน', h('small.muted', 'เลื่อนเสียงเล็กน้อยไม่ให้ลำโพงวนเข้าไมค์')), howl), h('label.opt', h('span.grow', 'ได้ยินเสียงร้องออกลำโพง', h('small.muted', 'ปิดถ้าต่อไมค์เข้ามิกเซอร์ภายนอก')), monitor),
