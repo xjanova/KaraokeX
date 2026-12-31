@@ -8,6 +8,7 @@ import * as songs from './songs.js'
 import * as result from './result.js'
 import * as fx from './fx.js'
 import * as backdrop from './backdrop.js'
+import * as visual from './visual.js'
 import { loadFont } from './lyrics.js'
 import { qr } from './gifts.js'
 import './sound.js'
@@ -41,6 +42,7 @@ async function useBand() {
     bandAsked = true
     try { const m = await import('./band/band.js'); band = await m.create(canvas); window.kxBand = band } catch (e) { report('band', e); toast('การ์ดจอนี้แสดงวงดนตรี 3 มิติไม่ได้ ใช้ธีมอื่นได้ตามปกติ', 'error'); return }
     if (S.song) band.load(S.song)
+    if (!withBand()) return // the user may have changed the target while WebGL warmed up
   }
   if (!band) return
   band.look(ui('theme'))
@@ -193,7 +195,8 @@ function loop(now) {
     const film = video.showing() || cams.covers() // it covers the pictures behind it
     if (!film) backdrop.frame(t, dt)
     if (!stage.root.hidden) stage.frame(t, dt)
-    if (band && withBand() && !film) band.frame(t, dt)
+    const panel = visual.frame(now, t, film)
+    if (band && withBand() && !film) band.frame(t, dt, panel)
     fx.frame(dt)
     result.frame(dt)
     if (main) bar.frame(t, dt)

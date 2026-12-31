@@ -23,6 +23,8 @@ svg.i .f{fill:currentColor;stroke:none}
 #bgdim{background:var(--dim-color);opacity:var(--dim,0);transition:opacity .3s}
 #band{opacity:0;transition:opacity .6s;pointer-events:none}
 #band.on{opacity:1}
+#visual{position:absolute;pointer-events:none;left:0;top:36%;transform:translateY(-50%);width:100%;opacity:calc(1 - var(--dim,0));mask-image:linear-gradient(#0000,#000 18%,#000 52%,#0004 74%,#0000)}
+#visual.compact{top:23%;mask-image:linear-gradient(#0000,#000 18%,#000 52%,#0000 88%)}
 #fxback{pointer-events:none}
 #fx{pointer-events:none;z-index:40}
 #app{position:absolute;inset:0;overflow:hidden}

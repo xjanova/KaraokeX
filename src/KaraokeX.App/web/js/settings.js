@@ -7,6 +7,7 @@ import * as library from './library.js'
 import * as about from './about.js'
 import * as live from './live.js'
 import { status } from './mic.js'
+import { targets, styles, preview } from './visual.js'
 
 const body = h('div.pane')
 let tab = 'look', scan = null
@@ -21,11 +22,35 @@ const opt = (text, small, control) => h('label.opt', h('span.grow', text, small 
 const look = (name, text, small) => opt(text, small, toggle(ui(name), v => setUi({ [name]: v }), text))
 const option = (name, text, small) => opt(text, small, toggle(S.options[name], async v => { try { S.options = await ask('options', { [name]: v }) } catch (e) { toast(e.message, 'error'); go(tab) } }, text))
 
+function visuals() {
+  const grid = h('div.themes.visuals')
+  const mark = () => {
+    for (const b of grid.children) {
+      const chosen = ui('visual') !== 'off' && b.dataset.style === ui('visualStyle')
+      b.classList.toggle('pick', chosen)
+      b.setAttribute('aria-pressed', String(chosen))
+    }
+  }
+  const target = segments(targets, ui('visual'), v => { setUi({ visual: v }); mark() })
+  for (const [v, name] of styles) {
+    const canvas = h('canvas.preview', { width: 240, height: 134, 'aria-hidden': 'true' })
+    preview(canvas, v)
+    grid.append(h('button.themecard.card.can', { type: 'button', 'data-style': v, onclick: () => {
+      if (ui('visual') === 'off') target.set('screen')
+      setUi({ visualStyle: v, visual: target.value })
+      mark()
+    } }, canvas, h('b', name)))
+  }
+  mark()
+  return [h('h3', 'กราฟิกตามเพลง'), target, grid, h('small.muted', 'ขยับตามโน้ตและจังหวะขณะร้อง • เลือก LED เพื่อเปิดวง 3 มิติในธีมนี้')]
+}
+
 const pages = {
   look: () => [
     h('div.themes', [['neon', 'นีออน', 'คอนเสิร์ตกลางคืน'], ['fair', 'งานวัด', 'เวทีลูกทุ่ง'], ['sea', 'ทะเล', 'สว่าง อ่านง่าย'], ['band', 'วงดนตรีสด', 'นักดนตรี 3 มิติเล่นตามโน้ต']].map(([v, n, s]) => h('button.themecard.card.can', { type: 'button', class: v + (ui('theme') === v ? ' pick' : ''), onclick: () => { setUi({ theme: v }); go('look') } }, h('i.preview'), h('b', n), h('small.muted', s)))),
     h('p.muted', 'ใช้กับทุกจอที่ไม่ได้ตั้งไว้เอง ', button('ตั้งแยกแต่ละจอ', 'screen', () => live.show('screens'), 'small')),
     ui('theme') !== 'band' && look('bandOver', 'ให้วงดนตรีขึ้นเวทีในธีมนี้ด้วย', 'ตัวละครเล่นตามโน้ตของเพลง'),
+    visuals(),
     h('h3', 'เนื้อเพลง'), h('label.field', h('span', 'ขนาด'), segments([[0.8, 'เล็ก'], [1, 'ปกติ'], [1.2, 'ใหญ่'], [1.4, 'ใหญ่มาก']], ui('lyricSize'), v => setUi({ lyricSize: v }))),
     h('label.field', h('span', 'แบบอักษร'), choose([['Mitr', 'มิตร (หนา อ่านง่าย)'], ['Kanit', 'คณิต'], ['Prompt', 'พร้อมท์'], ['Sarabun', 'สารบรรณ'], ['Mali', 'มะลิ (ลายมือ)'], ['Itim', 'ไอติม'], ['Chonburi', 'ชลบุรี (มีหัวแบบป้าย)'], ['Charm', 'ชาร์ม (ลายไทย)']], ui('lyricFont'), v => setUi({ lyricFont: v }), 'แบบอักษรเนื้อเพลง')),
     look('lyricBold', 'ตัวหนา'), look('lyricCenter', 'จัดเนื้อเพลงไว้ตรงกลาง', 'ปิดไว้ = บรรทัดบนชิดซ้าย บรรทัดล่างชิดขวา'),

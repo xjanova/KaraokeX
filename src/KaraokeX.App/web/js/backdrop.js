@@ -66,10 +66,10 @@ let hasPicture = false, custom = false
 
 /** Strength of the beat right now: 1 on the beat, falling to 0; and whether it opens a bar. */
 let beatAt = 0
-export function beat(t) {
+export function beat(t, playing = S.state.playing) {
   const b = S.song?.beats
-  if (!b?.length || !S.state.playing) return { hit: 0, bar: false, n: 0 }
-  if (Math.abs(b[beatAt] ?? 0) > t) beatAt = 0
+  if (!b?.length || !playing) return { hit: 0, bar: false, n: 0 }
+  if (beatAt >= b.length || Math.abs(b[beatAt]) > t) beatAt = 0
   while (beatAt + 1 < b.length && Math.abs(b[beatAt + 1]) <= t) beatAt++
   const since = t - Math.abs(b[beatAt])
   return { hit: since < 0 ? 0 : Math.exp(-since / 170), bar: b[beatAt] < 0, n: beatAt }

@@ -75,9 +75,10 @@ export class Hall {
     this.still.receiveShadow = true
     this.group.add(this.still)
     this.uni = { time: { value: 0 }, hit: { value: 0 }, live: { value: 1 }, a: { value: new T.Color() }, b: { value: new T.Color() }, c: { value: new T.Color() } }
-    const screen = new T.Mesh(new T.PlaneGeometry(5.85, 3.55), new T.ShaderMaterial({ ...screenShader, uniforms: this.uni }))
+    this.flower = new T.ShaderMaterial({ ...screenShader, uniforms: this.uni })
+    const screen = this.screen = new T.Mesh(new T.PlaneGeometry(5.85, 3.55), this.flower)
     screen.position.set(0, 2.3, -3.05)
-    this.group.add(screen)
+    this.scene.add(screen)
     const cone = new T.CylinderGeometry(0.07, 0.85, 5.4, 28, 1, true).translate(0, -2.7, 0)
     this.beams = Array.from({ length: 8 }, (_, i) => {
       const m = new T.Mesh(cone, new T.ShaderMaterial({ ...beamShader, uniforms: { tint: { value: new T.Color() }, power: { value: 0 } }, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide }))
@@ -94,9 +95,33 @@ export class Hall {
     this.people.frustumCulled = this.sticks.frustumCulled = false
     this.group.add(this.people, this.sticks)
   }
+  // The same panel also fits the smaller stage in the other themes.
+  display(panel) {
+    const screen = this.screen
+    screen.visible = this.group.visible || !!panel
+    // WebGL allocates immutable texture storage. A quality switch changes its size.
+    if (screen.material !== this.flower && (!panel || this.panelWidth !== panel.canvas.width)) {
+      screen.material.map.dispose()
+      screen.material.dispose()
+      screen.material = this.flower
+    }
+    if (!panel) return
+    if (screen.material === this.flower) {
+      this.panelWidth = panel.canvas.width
+      const map = new T.CanvasTexture(panel.canvas)
+      map.colorSpace = T.SRGBColorSpace
+      map.generateMipmaps = false
+      map.minFilter = T.LinearFilter
+      screen.material = new T.MeshBasicMaterial({ map, toneMapped: false })
+    } else if (this.version !== panel.version) {
+      screen.material.map.needsUpdate = true
+    }
+    this.version = panel.version
+  }
   look(theme) {
     const full = theme === 'band'
     this.group.visible = full
+    this.screen.visible = full || this.screen.material !== this.flower
     if (!full && !this.decks[theme]) this.scene.add(this.decks[theme] = this.deck(DECK[theme] ?? DECK.neon))
     for (const k in this.decks) this.decks[k].visible = !full && k === theme
   }
