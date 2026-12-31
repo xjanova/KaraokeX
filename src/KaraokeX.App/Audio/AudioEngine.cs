@@ -48,6 +48,8 @@ internal sealed class AudioEngine : IDisposable
     private readonly float[] _l = new float[4096], _r = new float[4096], _mic = new float[4096];
     private readonly Equalizer _eq = new(Rate);
     private readonly Limiter _limiter = new(Rate);
+    private readonly float[] _backingL = new float[4096], _backingR = new float[4096];
+    private readonly Limiter _backingLimiter = new(Rate);
     private float _playGain, _musicGain, _masterGain;
     private bool _jumping;
 
@@ -62,8 +64,6 @@ internal sealed class AudioEngine : IDisposable
     public Recorder Recorder { get; } = new();
     /// <summary>Set while a broadcast runs: it gets the same sound as the recorder.</summary>
     public volatile Air.AirSound? Air;
-    private readonly float[] _airL = new float[4096], _airR = new float[4096];
-    private readonly Limiter _airLimiter = new(Rate);
     private int _fill, _ahead;                  // samples that are still heard before the next one
 
     public volatile float MusicVolume = 1, MasterVolume = 1, EffectVolume = 0.8f;
@@ -183,7 +183,7 @@ internal sealed class AudioEngine : IDisposable
     public void Reopen() { _reopenAsked = true; _reopen.Set(); }
 
     public float TakePeak() { var p = _peak; _peak = 0; return p; }
-    public float LimiterGain => _limiter.Reduction;
+    public float LimiterGain => (MicToSpeakers ? _limiter : _backingLimiter).Reduction;
 
     // ---------------------------------------------------------------- position
 
@@ -422,22 +422,28 @@ internal sealed class AudioEngine : IDisposable
 
         Effects(l, r);
 
+        // Keep both look-ahead limiters in step so switching the monitor never replays an old block.
+        var backingL = _backingL.AsSpan(0, n);
+        var backingR = _backingR.AsSpan(0, n);
+        l.CopyTo(backingL);
+        r.CopyTo(backingR);
+        _backingLimiter.Process(backingL, backingR);
+
         var mic = _mic.AsSpan(0, n);
         var heard = Mic.Read(mic);
         _sungAt = heard ? Mic.ReadAt : 0;
         _lastPiece = n;
         // the echo must ring out even after the microphone is switched off
-        if (MicToSpeakers) MicFx.Process(mic, l, r);
-        else if (Air is not null) { l.CopyTo(_airL); r.CopyTo(_airR); MicFx.Process(mic, _airL.AsSpan(0, n), _airR.AsSpan(0, n)); }
-
+        MicFx.Process(mic, l, r);
         _limiter.Process(l, r);
         Recorder.Add(l, r);
-        if (Air is { } air)
+        Air?.Add(l, r, Now() + _ahead * 10_000_000L / Rate + (long)(ExtraDelay * 1e7));
+
+        // An external mixer supplies the voice in the room. The recording and broadcast still need it.
+        if (!MicToSpeakers)
         {
-            // when the voice comes out of a mixing desk it is not in our speakers, but the people far away need it
-            var alone = !MicToSpeakers;
-            if (alone) _airLimiter.Process(_airL.AsSpan(0, n), _airR.AsSpan(0, n));
-            air.Add(alone ? _airL.AsSpan(0, n) : l, alone ? _airR.AsSpan(0, n) : r, Now() + _ahead * 10_000_000L / Rate + (long)(ExtraDelay * 1e7));
+            backingL.CopyTo(l);
+            backingR.CopyTo(r);
         }
 
         var master = MasterVolume;

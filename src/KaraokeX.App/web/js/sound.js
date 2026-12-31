@@ -52,7 +52,7 @@ async function micPage() {
   return [status(), delay(), h('h3', 'เสียงสำเร็จรูป'), presets,
     h('div.grid2', h('div', h('h3', 'เอคโค่'), by(['echoLevel', 'echoTimeMs', 'echoFeedback', 'echoTone', 'echoBounce'])), h('div', h('h3', 'ความก้อง'), by(['reverbLevel', 'reverbSeconds', 'reverbSize', 'double'])),
       h('div', h('h3', 'เนื้อเสียง'), by(['lowDb', 'midDb', 'highDb', 'compress'])), h('div', h('h3', 'ไมค์'), dial({ label: 'ความดังไมค์', min: 0, max: 1.6, step: 0.01, value: v.volume, show: percent, oninput: x => { v.volume = x; tellSoon('micv', 'volume', { mic: x }) } }), by(['gateDb']),
-        h('label.opt', h('span.grow', 'กันไมค์หอน', h('small.muted', 'เลื่อนเสียงเล็กน้อยไม่ให้ลำโพงวนเข้าไมค์')), howl), h('label.opt', h('span.grow', 'ได้ยินเสียงร้องออกลำโพง', h('small.muted', 'ปิดถ้าต่อไมค์เข้ามิกเซอร์ภายนอก')), monitor),
+        h('label.opt', h('span.grow', 'กันไมค์หอน', h('small.muted', 'เลื่อนเสียงเล็กน้อยไม่ให้ลำโพงวนเข้าไมค์')), howl), h('label.opt', h('span.grow', 'ได้ยินเสียงร้องออกลำโพง', h('small.muted', 'ปิดเมื่อใช้มิกเซอร์ภายนอก เสียงไมค์ยังเข้าไฟล์อัดและไลฟ์')), monitor),
         h('div.opt', h('span.grow', 'ระดับเสียงรบกวนในห้อง ', floor, h('small.muted', 'เสียงที่เบากว่านี้ไม่นับเป็นเสียงร้อง')), test)))]
 }
 
