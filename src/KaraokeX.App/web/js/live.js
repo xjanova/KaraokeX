@@ -1,5 +1,5 @@
 // The page that says what every screen shows, and the cameras: pairing phones, finding USB cameras, the picture behind the singer.
-import { S, h, fill, icon, iconButton, button, dial, toggle, choose, segments, on, ask, tell, toast, confirm, uiOf, sceneOf, clamp } from './core.js'
+import { S, h, fill, icon, iconButton, button, dial, toggle, choose, segments, on, ask, tell, toast, confirm, uiOf, sceneOf, visualScenes, clamp } from './core.js'
 import { tellSoon, userFile } from './host.js'
 import * as sheet from './sheet.js'
 import { qr } from './gifts.js'
@@ -7,6 +7,7 @@ import { places, put, below, withCams } from './cams.js'
 import { Shot, open_ } from './cam/shot.js'
 import { problems, devices, waiting } from './cam/feed.js'
 import * as air from './airpage.js'
+import { targets, styles } from './visual.js'
 
 const body = h('div.pane')
 let tab = 'screens', screen = '', chosen = ''
@@ -134,6 +135,9 @@ function screensPage() {
     details[sc].length > 0 && [h('h3', 'สิ่งที่อยู่บนจอ'), h('div.optgrid', details[sc].filter(n => !mine || !['foot', 'chords', 'tab'].includes(n)).map(n => opt(names[n], '', toggle(get(n), v => change(s, n, v), names[n]))))],
     !mine && !['black', 'picture'].includes(sc) && [h('h3', 'หน้าตาของจอนี้'), h('label.field', h('span', 'ธีม'), segments(themes, s.ui.theme ?? '', v => change(s, 'theme', v || null))),
       ['karaoke', 'singer', 'words'].includes(sc) && h('label.field', h('span', 'ขนาดเนื้อเพลง'), segments([[0.8, 'เล็ก'], [1, 'ปกติ'], [1.2, 'ใหญ่'], [1.4, 'ใหญ่มาก'], [1.7, 'ใหญ่ที่สุด']], get('lyricSize'), v => change(s, 'lyricSize', v)))],
+    !mine && visualScenes.includes(sc) && [
+      h('label.field', h('span', 'กราฟิกตามเพลง'), choose([['', 'ตามหน้าต่างหลัก'], ...targets], has('visual') ?? '', v => change(s, 'visual', v || null), 'กราฟิกตามเพลง')),
+      h('label.field', h('span', 'รูปแบบกราฟิก'), choose([['', 'ตามหน้าต่างหลัก'], ...styles], has('visualStyle') ?? '', v => change(s, 'visualStyle', v || null), 'รูปแบบกราฟิก'))],
     h('div.wraprow.foothold', !mine && !s.air && others.length > 1 && button('ใช้แบบนี้กับทุกจอ', 'screen', () => action('screen.show', { screen: s.id, all: true }, () => toast('ทุกจอแสดงแบบเดียวกันแล้ว'))),
       Object.keys(s.ui).some(k => has(k) !== null || k.includes('.')) && button('กลับค่าเริ่มต้น', 'repeat', () => action('screen.show', { screen: s.id, reset: true }))),
   ]

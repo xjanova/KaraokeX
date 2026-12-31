@@ -18,6 +18,7 @@ export const screenId = main ? 'main' : new URLSearchParams(location.search).get
 export const onAir = screenId === 'air'
 
 const defaults = { theme: 'neon', bandOver: false, bandSize: 'full', lyricSize: 1, lyricFont: 'Mitr', lyricBold: true, lyricCenter: false, background: '', dim: 0, scale: 1, lane: true, hits: true, lights: true, crowd: true, quality: 'auto', camera: true, chords: false, tab: false, simpleChords: false, capo: '0', tabFrom: '',
+  visual: 'off', visualStyle: 'wave',
   songcard: true, score: true, feed: true, gifts: true, foot: true, picture: '', pictureFit: 'cover', cam: 'full', camSize: 1, camX: null, camY: null, camPick: '', camFade: 1 }
 /** What each scene brings along; a screen may still decide otherwise. */
 const scenes = {
@@ -31,8 +32,10 @@ export const ui = name => uiOf(S.own, name)
 export const scene = () => sceneOf(S.own)
 /** This scene has words, or the film that brings its own. */
 export const sings = () => ['karaoke', 'singer', 'words'].includes(scene())
+export const visualScenes = ['karaoke', 'singer', 'band']
+export const visualTarget = () => visualScenes.includes(scene()) ? ui('visual') : 'off'
 /** The musicians are on stage: in a scene of their own, in their theme, or in another one. */
-export const withBand = () => { const s = scene(); return s === 'band' || !['picture', 'black', 'words'].includes(s) && (ui('theme') === 'band' || !!ui('bandOver')) }
+export const withBand = () => { const s = scene(); return s === 'band' || visualTarget() === 'led' || !['picture', 'black', 'words'].includes(s) && (ui('theme') === 'band' || !!ui('bandOver')) }
 /** Somebody stands on stage, a musician or the singer from the camera: the words go below them. */
 export const low = () => withBand() || S.face
 export function setUi(set) { Object.assign(S.ui, set); emit('ui-changed', set); tell('ui', { set }) }

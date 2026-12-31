@@ -152,6 +152,9 @@ summary{cursor:pointer}
 .themecard.neon .preview{background-image:url(../img/bg-neon.jpg)!important}
 .themecard.fair .preview{background-image:url(../img/bg-fair.jpg)!important}
 .themecard.sea .preview{background-image:url(../img/bg-sea.jpg)!important}
+.visuals{grid-template-columns:repeat(auto-fit,minmax(min(7rem,44%),1fr));gap:.55rem}
+.visuals .themecard{min-width:0;gap:.35rem;padding:.45rem;font-size:.9rem}
+.visuals canvas.preview{min-width:0;height:auto;aspect-ratio:16/9}
 .keys{display:grid;grid-template-columns:auto 1fr;gap:.55rem 1.2rem;align-items:center}
 kbd{font:inherit;font-weight:600;background:var(--chip);color:var(--chip-text);border:var(--chip-border);border-radius:.5rem;padding:.2rem .7rem;text-align:center}
 

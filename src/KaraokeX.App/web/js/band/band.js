@@ -171,7 +171,7 @@ class Band {
     this.slow = dt > 0.031 ? this.slow + dt : Math.max(0, this.slow - dt * 1.5)
     if (this.slow > 2.5 && this.scale > 0.55) { this.scale *= 0.82; this.slow = 0; this.resize() }
   }
-  stop() { for (const p of this.players) p.soft = {} }
+  stop() { this.hall.display(null); for (const p of this.players) p.soft = {} }
 
   context(t, dt) {
     const song = this.song, live = !!song && S.state.playing, b = song?.beats, c = this.c ??= { bar: 0, n: 0 }
@@ -215,10 +215,11 @@ class Band {
     this.camera.position.copy(this.eye)
     this.camera.lookAt(this.aim)
   }
-  frame(t, dt) {
+  frame(t, dt, panel) {
     this.time += dt
     this.govern(dt)
     const c = this.context(t, dt)
+    this.hall.display(panel)
     this.hall.frame(c, dt, { lights: ui('lights'), crowd: ui('crowd') })
     const beat = ui('lights') ? c.hit : 0
     for (const l of this.rim) l.intensity = 1.5 + beat * 1.3 + c.cheer * 2
